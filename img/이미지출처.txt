@@ -1,0 +1,17 @@
+hero.jpg ← Pixabay · SweetMedusa · https://pixabay.com/photos/2707579/ (Pixabay Content License) — 원본 1280x720
+a1.jpg ← Pixabay · tragrpx · https://pixabay.com/photos/326136/ (Pixabay Content License) — 원본 1280x853
+a2.jpg ← Pixabay · rmsep4 · https://pixabay.com/photos/6918828/ (Pixabay Content License) — 원본 1280x853
+a3.jpg ← Pixabay · Alef_photograph · https://pixabay.com/photos/7358078/ (Pixabay Content License) — 원본 1280x853
+a4.jpg ← Pixabay · ArtisticOperations · https://pixabay.com/photos/3237095/ (Pixabay Content License) — 원본 1280x853
+l1.jpg ← Pixabay · Pexels · https://pixabay.com/photos/1850804/ (Pixabay Content License) — 원본 1280x884
+l2.jpg ← Pixabay · ALEXNEWWORLD · https://pixabay.com/photos/4697753/ (Pixabay Content License) — 원본 1280x853
+l3.jpg ← Pixabay · ChiemSeherin · https://pixabay.com/photos/8016589/ (Pixabay Content License) — 원본 1280x720
+l4.jpg ← Pixabay · Pexels · https://pixabay.com/photos/1837150/ (Pixabay Content License) — 원본 1280x853
+l5.jpg ← Pixabay · tianya1223 · https://pixabay.com/photos/4048225/ (Pixabay Content License) — 원본 1280x853
+l6.jpg ← Pixabay · DigestContent · https://pixabay.com/photos/4027251/ (Pixabay Content License) — 원본 1280x853
+l7.jpg ← Pixabay · StockSnap · https://pixabay.com/photos/2557567/ (Pixabay Content License) — 원본 1280x853
+l8.jpg ← Pixabay · Pixabay · https://pixabay.com/photos/4043096/ (Pixabay Content License) — 원본 1280x1067
+(홈페이지 이미지 예시용 스톡 사진 · 우리 사무소 실제 사진이 아님 · 서울 등 타 지역 사진 포함)
+
+[히어로 v6, 2026-12-05] hero.jpg = Pixabay 4892245 (AndaDeea) https://pixabay.com/photos/street-view-town-bike-blue-sky-sky-4892245/ — 영국 거리 사진, 대구 아님(이미지 예시)
+[히어로 v6c, 2026-12-05] hero.jpg = 위 4892245 사진에서 영국 국기만 지운 보정본(원본 임시\hero_c4892245.jpg). 영국 거리 사진이라 대구가 아님(이미지 예시) — 대표님 동성로 실사 사진으로 교체 예정
