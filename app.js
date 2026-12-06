@@ -3,16 +3,7 @@
 const REGIONS = ["전체", "동성로·공평동", "반월당·교동", "대구 전역", "서울·수도권", "부산·전국"];
 const TYPES = ["카페·디저트", "음식점·주점", "뷰티·패션", "병의원·학원", "빌딩·토지"];
 const PW = "4989";
-const SAMPLE = [
-  { id: 1, title: "동성로 로데오거리 1층 무권리 상가", region: "동성로·공평동", type: "뷰티·패션", deal: "임대", deposit: 5000, rent: 330, premium: 0, size: 18, floor: "1층", total: "4층", addr: "대구 중구 동성로2가", maint: "15만 원", parking: "불가(인근 공영)", img: "img/l1.jpg", say: "유동 인구 많은 골목 초입, 무권리라 초기 비용이 가벼워요.", isNew: true },
-  { id: 2, title: "공평네거리 감성 카페 통임대", region: "동성로·공평동", type: "카페·디저트", deal: "임대", deposit: 4000, rent: 280, premium: 3000, size: 26, floor: "1~2층", total: "2층", addr: "대구 중구 공평동", maint: "별도", parking: "1대", img: "img/l2.jpg", say: "통창 채광이 좋아 사진 찍히는 카페 자리로 딱입니다.", isNew: true },
-  { id: 3, title: "반월당역세권 메디컬 빌딩 4층", region: "반월당·교동", type: "병의원·학원", deal: "임대", deposit: 8000, rent: 450, premium: 0, size: 52, floor: "4층", total: "8층", addr: "대구 중구 남산동", maint: "평당 1만 원", parking: "건물 내 기계식", img: "img/l3.jpg", say: "엘리베이터 2대, 병의원 동선 설계가 쉬운 반듯한 구조.", isNew: false },
-  { id: 4, title: "교동 골목 레트로 주점 양도", region: "반월당·교동", type: "음식점·주점", deal: "양도", deposit: 2000, rent: 160, premium: 2500, size: 22, floor: "1층", total: "3층", addr: "대구 중구 교동", maint: "8만 원", parking: "불가", img: "img/l4.jpg", say: "주방·덕트 시설 그대로, 바로 영업 가능한 상태예요.", isNew: false },
-  { id: 5, title: "수성구 학원가 2층 교습소 자리", region: "대구 전역", type: "병의원·학원", deal: "임대", deposit: 3000, rent: 190, premium: 0, size: 30, floor: "2층", total: "5층", addr: "대구 수성구 범어동", maint: "12만 원", parking: "2대", img: "img/l5.jpg", say: "칸막이 없는 빈 공간이라 원하는 대로 꾸미실 수 있어요.", isNew: false },
-  { id: 6, title: "서울 성수동 팝업 상가 1층", region: "서울·수도권", type: "뷰티·패션", deal: "임대", deposit: 10000, rent: 600, premium: 0, size: 24, floor: "1층", total: "3층", addr: "서울 성동구 성수동2가", maint: "별도", parking: "불가", img: "img/l6.jpg", say: "브랜드 팝업·쇼룸 문의가 많은 거리, 단기 협의 가능.", isNew: true },
-  { id: 7, title: "부산 서면 핵심 코너 상가", region: "부산·전국", type: "음식점·주점", deal: "임대", deposit: 7000, rent: 420, premium: 5000, size: 35, floor: "1층", total: "5층", addr: "부산 부산진구 부전동", maint: "20만 원", parking: "불가", img: "img/l7.jpg", say: "두 방향에서 보이는 코너 자리, 간판 효과가 확실합니다.", isNew: false },
-  { id: 8, title: "동성로 중앙 미용실 시설 양도", region: "동성로·공평동", type: "뷰티·패션", deal: "양도", deposit: 3000, rent: 220, premium: 1800, size: 20, floor: "2층", total: "4층", addr: "대구 중구 삼덕동1가", maint: "10만 원", parking: "불가", img: "img/l8.jpg", say: "샴푸대·조명 시설 포함, 인테리어 비용을 크게 줄여요.", isNew: false },
-];
+const SAMPLE = [];
 
 const K = { items: "woori_items_v1", inq: "woori_inquiries_v1", cfg: "woori_config_v1" };
 
@@ -34,7 +25,7 @@ const POSTS = [
 /* ---------- 저장소 ---------- */
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("저장 공간이 가득 찼어요. 사진 크기를 줄여 주세요."); return false; } };
-let items = load(K.items, null) || SAMPLE.map(x => ({ ...x, status: "ok", sample: true }));
+let items = (load(K.items, null) || []).filter(x => !x.sample);
 let cfg = load(K.cfg, { regNo: "" });
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -65,7 +56,6 @@ function renderGrid() {
   $("#empty").hidden = list.length > 0;
   $("#emptyMsg").textContent = none ? "공개 중인 매물은 전화로 먼저 안내해 드립니다. 업종과 지역만 말씀해 주세요." : "조건에 맞는 매물이 아직 없습니다. 전화 주시면 먼저 연락드립니다.";
   $("#regionTabs").hidden = $("#typeChips").hidden = none;
-  $("#sampleNote").hidden = !items.some(x => x.sample);
   observe();
 }
 document.addEventListener("click", e => {
@@ -176,7 +166,7 @@ function openAdmin() {
     body = `<form class="form" id="setForm"><label>중개사무소 등록번호<input name="regNo" value="${esc(cfg.regNo)}" placeholder="예: 27110-2020-00000"></label>
       <button class="btn-main">저장</button></form>
       <div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-ghost sm" data-clearsample>예시 매물 모두 내리기</button>
-      <button class="btn-ghost sm" data-reset>처음 상태로 되돌리기</button><button class="btn-ghost sm" data-logout>로그아웃</button></div>`;
+      <button class="btn-ghost sm" data-reset>매물 모두 비우기</button><button class="btn-ghost sm" data-logout>로그아웃</button></div>`;
   }
   $("#adminBody").innerHTML = `<h3>관리자 모드</h3><p class="muted tiny">변경 내용은 이 브라우저에 바로 저장됩니다.</p>${tabs}${body}`;
   openModal("#admin");
@@ -204,7 +194,7 @@ $("#adminBody").addEventListener("click", e => {
   if (d.delinq !== undefined) { const q = load(K.inq, []); q.splice(+d.delinq, 1); save(K.inq, q); return openAdmin(); }
   if ("cancel" in d) { editing = null; adminTab = "list"; return openAdmin(); }
   if ("clearsample" in d && confirm("예시 매물을 모두 내릴까요?")) { items = items.filter(i => !i.sample); save(K.items, items); renderGrid(); return openAdmin(); }
-  if ("reset" in d && confirm("매물을 처음 예시 상태로 되돌릴까요? (문의함은 그대로)")) { localStorage.removeItem(K.items); items = SAMPLE.map(x => ({ ...x, status: "ok", sample: true })); renderGrid(); return openAdmin(); }
+  if ("reset" in d && confirm("등록한 매물을 모두 비울까요? (문의함은 그대로)")) { localStorage.removeItem(K.items); items = []; renderGrid(); return openAdmin(); }
   if ("logout" in d) { sessionStorage.removeItem("woori_admin"); closeModal($("#admin")); toast("로그아웃했어요"); }
 });
 function shrink(file) {

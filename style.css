@@ -319,3 +319,31 @@ body { background: var(--cream); }
 .hero-in::before { content: ""; position: absolute; z-index: -1; inset: 0 -4vw -10px -4vw; background: radial-gradient(ellipse 75% 85% at 28% 62%, rgba(10,14,20,.34), rgba(10,14,20,0) 72%); pointer-events: none; }
 .hero h1 { text-shadow: 0 1px 3px rgba(0,0,0,.45), 0 3px 18px rgba(0,0,0,.40), 0 6px 40px rgba(0,0,0,.30); }
 .nav:not(.solid) .menu-tel { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+
+/* v7 footer mobile */
+@media (max-width:480px){
+  .legal{line-height:1.6}
+  .legal i{display:none}
+  .legal .lg{display:block;padding:6px 0;font-size:14px;word-break:keep-all}
+}
+
+/* v8 mobile footer & action bar — no horizontal clipping (2026-12-06) */
+html, body { max-width: 100%; overflow-x: hidden; }
+.foot .wrap { min-width: 0; }
+.foot-logo { display: flex; flex-wrap: wrap; max-width: 100%; }
+.foot-logo span { min-width: 0; overflow-wrap: anywhere; }
+.legal, .foot .tiny { overflow-wrap: anywhere; word-break: keep-all; }
+.float > * { min-width: 0; white-space: nowrap; }
+@media (max-width:760px){
+  .foot { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  .float { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .float > * { width: 100%; min-height: 48px; justify-content: center; padding: 12px 8px; }
+}
+@media (max-width:480px){
+  .foot-logo { column-gap: 10px; }
+  .foot-logo i { display: none; }
+  .foot-logo span { flex-basis: 100%; }
+  .legal { display: flex; flex-direction: column; gap: 2px; }
+  .legal .lg { padding: 5px 0; }
+}
+@media (max-width:340px){ .float > * { font-size: 13px; gap: 6px; } .legal .lg { font-size: 13px; } }
