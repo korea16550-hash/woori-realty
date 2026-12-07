@@ -347,3 +347,37 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .legal .lg { padding: 5px 0; }
 }
 @media (max-width:340px){ .float > * { font-size: 13px; gap: 6px; } .legal .lg { font-size: 13px; } }
+
+/* ===== 2026-12-07 현장 확정안: 사진 여러 장 갤러리 · 물건상세 · 원 단위 금액 ===== */
+.ph-count { position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; background: rgba(17,17,17,.72); color: #fff; }
+.gal-wrap { min-width: 0; }
+.gal { position: relative; background: var(--soft); }
+.gal-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
+.gal-track::-webkit-scrollbar { display: none; }
+.gal-track:focus-visible { box-shadow: inset 0 0 0 2px var(--gold); }
+.gal-track img { flex: 0 0 100%; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; scroll-snap-align: start; }
+.gal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; background: rgba(250,249,246,.9); color: var(--ink); transition: background .2s, color .2s; }
+.gal-nav:hover, .gal-nav:focus-visible { background: var(--ink); color: #fff; }
+.gal-nav.prev { left: 10px; } .gal-nav.next { right: 10px; }
+.gal-count { position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; background: rgba(17,17,17,.72); color: #fff; }
+.gal-thumbs { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 4px; }
+.gal-thumbs button { flex: 0 0 64px; height: 48px; padding: 0; border: 1px solid transparent; opacity: .6; transition: opacity .2s, border-color .2s; }
+.gal-thumbs button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gal-thumbs button.on, .gal-thumbs button:hover { opacity: 1; border-color: var(--gold); }
+.detail-text { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.detail-text b { display: block; color: var(--gold-d); font-size: 14px; margin-bottom: 6px; }
+.detail-text p { white-space: pre-wrap; font-size: 15.5px; line-height: 1.8; color: #2b2925; }
+.form .amt { min-height: 18px; font-size: 13px; color: var(--gold-d); font-weight: 600; }
+.form textarea.detail-input { min-height: 220px; padding: 12px 14px; border: 1px solid #cfcabd; background: #fff; line-height: 1.7; resize: vertical; }
+.form textarea.detail-input:focus { border-color: var(--gold); }
+.photo-field { display: flex; flex-direction: column; gap: 8px; }
+.photo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.photo-list figure { margin: 0; border: 1px solid var(--line); background: #fff; }
+.photo-list figure.main { border-color: var(--gold); }
+.photo-list img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.photo-list figcaption { display: flex; justify-content: space-between; align-items: center; }
+.photo-list figcaption span, .photo-list figcaption button { min-height: 36px; padding: 0 10px; font-size: 12.5px; }
+.photo-list figcaption span { display: inline-flex; align-items: center; color: var(--gold-d); font-weight: 700; }
+.photo-list figcaption button { color: var(--mute); } .photo-list figcaption button:hover { color: var(--ink); text-decoration: underline; }
+.modal-box > .x { z-index: 5; background: rgba(250,249,246,.92); }   /* 갤러리 사진 위에서도 닫기 버튼이 보이고 눌리게 */
+@media (max-width: 760px) { .gal-nav { width: 40px; height: 40px; } }
