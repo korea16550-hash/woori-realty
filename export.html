@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>매물 꺼내기</title>
+<style>body{font-family:sans-serif;max-width:640px;margin:40px auto;padding:0 20px;font-size:18px;line-height:1.7;color:#111}button{width:100%;height:64px;font-size:22px;font-weight:700;background:#b8975a;border:0;cursor:pointer}li{padding:6px 0}</style></head>
+<body><h1 style="font-size:26px">이 PC에 있는 매물</h1><p id="msg"></p><ul id="list"></ul><button id="go" hidden>매물 꺼내기</button><p id="done" aria-live="polite"></p>
+<script>
+let a=[];try{a=(JSON.parse(localStorage.getItem("woori_items_v1"))||[]).filter(x=>!x.sample)}catch(e){}
+const $=s=>document.getElementById(s);
+$("msg").textContent=a.length?"매물 "+a.length+"건이 있습니다. 아래 단추를 한 번 누르세요.":"이 브라우저에는 매물이 없습니다. 매물을 올리셨던 브라우저(크롬, 엣지, 웨일)로 이 주소를 열어 보세요.";
+a.forEach(x=>{const li=document.createElement("li");li.textContent=(x.title||"제목 없음")+" · 사진 "+((x.imgs&&x.imgs.length)||(x.img?1:0))+"장";$("list").append(li)});
+$("go").hidden=!a.length;
+$("go").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(a)],{type:"application/json"}));const l=document.createElement("a");l.href=u;l.download="woori_listings_backup.json";l.click();$("done").textContent="다운로드 폴더에 저장했습니다. 매물은 이 PC에도 그대로 남아 있습니다."};
+</script></body></html>

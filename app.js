@@ -30,7 +30,7 @@ const POSTS = [
 /* ---------- 저장소 ---------- */
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("저장 공간이 가득 찼어요. 사진 크기를 줄여 주세요."); return false; } };
-let items = (load(K.items, null) || []).filter(x => !x.sample);
+let items = []; /* 공개 매물은 listings.json 에서 읽는다 */
 /* 예전 형식(만 원 단위·사진 1장·담당자 한줄평·옛 권역 이름) → 새 형식(원 단위·사진 여러 장·물건상세) */
 function migrate(list) {
   let changed = false;
@@ -57,7 +57,6 @@ const won = v => {
 };
 const digits = s => Number(String(s ?? "").replace(/[^\d]/g, "")) || 0;
 const cover = x => (x.imgs && x.imgs[0]) || "";
-if (migrate(items)) save(K.items, items);
 const ICON = {
   prev: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`,
   next: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`,
@@ -305,4 +304,15 @@ addEventListener("scroll", onScroll, { passive: true }); onScroll();
 function observe() {}
 
 renderFilters(); renderGrid(); applyCfg(); observe();
+
+/* 모든 손님에게 같은 매물 보여 주기 */
+fetch("listings.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : []).then(list => {
+  items = (Array.isArray(list) ? list : []).filter(x => !x.sample);
+  migrate(items);
+  if (!items.length) return;
+  $("#listings").hidden = false; $("#navListings").hidden = false;
+  document.querySelectorAll("a.area").forEach(a => a.setAttribute("href", "#listings"));
+  const b = $(".hero-act .btn-line"); if (b) { b.setAttribute("href", "#listings"); b.firstChild.textContent = "매물 보러가기"; }
+  renderGrid();
+}).catch(() => {});
 })();
