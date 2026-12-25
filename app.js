@@ -135,8 +135,7 @@ function openDetail(id) {
     </table>
     ${x.detail ? `<div class="detail-text"><b>물건상세</b><p>${esc(x.detail)}</p></div>` : ""}
     ${x.sample ? `<p class="muted tiny" style="margin-top:8px">※ 홈페이지 예시 매물입니다.</p>` : ""}
-    <div class="cta"><a class="btn-main" href="tel:0534284989">전화 문의</a><button class="btn-ghost" id="askThis">이 매물 문의 남기기</button></div></div></div>`;
-  $("#askThis").onclick = () => { closeModal($("#detail")); openModal("#quick"); $("#quickForm").memo.value = `[${x.id}번] ${x.title} 문의`; };
+    <div class="cta"><a class="btn-main" href="tel:0534284989">전화 문의</a></div></div></div>`;
   openModal("#detail");
   bindGallery();
 }
@@ -157,23 +156,9 @@ function bindGallery() {
   track.onkeydown = e => { if (e.key === "ArrowRight") { e.preventDefault(); go(cur() + 1); } if (e.key === "ArrowLeft") { e.preventDefault(); go(cur() - 1); } };
 }
 function openPost(i) { const p = POSTS[i]; $("#detailBody").innerHTML = `<div class="read"><span class="meta">${p.k}</span><h3>${p.t}</h3>${p.body}</div>`; openModal("#detail"); }
-$("#quickBtn").onclick = () => openModal("#quick");
 
 /* ---------- 매거진 ---------- */
 $("#mag").innerHTML = POSTS.map((p, i) => `<article class="post ${p.cls}" data-i="${i}"><span class="k">${p.k}</span><h4>${p.t}</h4><p>${p.p}</p><span class="more" aria-hidden="true">→</span></article>`).join("");
-
-/* ---------- 문의 폼 ---------- */
-function bindForm(sel, kind, done) {
-  $(sel).addEventListener("submit", e => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.target).entries());
-    const inq = load(K.inq, []); inq.unshift({ kind, at: new Date().toLocaleString("ko-KR"), ...data }); save(K.inq, inq);
-    e.target.reset(); closeModal(e.target.closest(".modal")); toast(done);
-  });
-}
-bindForm("#findForm", "맞춤 상가 찾기", "의뢰가 접수됐어요. 빠르게 연락드릴게요!");
-bindForm("#sellForm", "매물 내놓기", "매물 접수 완료! 확인 후 연락드릴게요.");
-bindForm("#quickForm", "빠른 문의", "문의가 접수됐어요. 곧 연락드릴게요!");
 
 /* ---------- 관리자 ---------- */
 let adminTab = "list", editing = null;

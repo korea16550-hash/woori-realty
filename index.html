@@ -112,32 +112,26 @@
 
 <section class="sec white" id="request">
   <div class="wrap two">
-    <form class="card form" id="findForm">
-      <h3>맞춤 상가 찾기 의뢰</h3>
-      <label>희망 업종<input name="type" required placeholder="예: 디저트 카페"></label>
-      <label>희망 지역<input name="region" required placeholder="예: 동성로, 반월당"></label>
-      <div class="row">
-        <label>보증금 예산<input name="deposit" placeholder="예: 5천만 원"></label>
-        <label>월세 예산<input name="rent" placeholder="예: 300만 원"></label>
-      </div>
-      <label>연락처<input name="phone" type="tel" required placeholder="010-0000-0000"></label>
-      <label>요청 사항<textarea name="memo" rows="3" placeholder="1층, 무권리, 주차 등"></textarea></label>
-      <label class="agree"><input type="checkbox" required> 상담을 위한 연락처 수집·이용에 동의합니다 (상담 후 파기)</label>
-      <button class="btn-dark" type="submit">의뢰 남기기</button>
-    </form>
-    <form class="card form" id="sellForm">
-      <h3>내 매물 내놓기 접수</h3>
-      <label>매물 주소<input name="addr" required placeholder="예: 중구 공평동 ○○번지 1층"></label>
-      <div class="row">
-        <label>거래 형태<select name="deal"><option>임대</option><option>매매</option><option>양도(권리금)</option></select></label>
-        <label>전용면적(평)<input name="size" placeholder="예: 20"></label>
-      </div>
-      <label>희망 조건<input name="price" placeholder="예: 보증 3천 / 월 250 / 권리 2천"></label>
-      <label>연락처<input name="phone" type="tel" required placeholder="010-0000-0000"></label>
-      <label>참고 사항<textarea name="memo" rows="3" placeholder="현재 업종, 비워지는 날짜 등"></textarea></label>
-      <label class="agree"><input type="checkbox" required> 매물 접수를 위한 연락처 수집·이용에 동의합니다</label>
-      <button class="btn-dark" type="submit">접수하기</button>
-    </form>
+    <div class="card consult" id="findCall">
+      <h3>맞춤 상가 찾기</h3>
+      <p class="muted">전화로 아래 세 가지만 말씀해 주세요.</p>
+      <ul class="checks">
+        <li>희망 업종 (예: 디저트 카페)</li>
+        <li>희망 지역 (예: 동성로, 반월당)</li>
+        <li>보증금과 월세 예산</li>
+      </ul>
+      <a class="big-call" href="tel:0534284989"><small>상가 찾기 전화 상담</small><span style="white-space:nowrap;font-size:clamp(20px,6.4vw,32px)"><svg class="ic"><use href="#i-phone"/></svg>053-428-4989</span></a>
+    </div>
+    <div class="card consult" id="sellCall">
+      <h3>내 매물 내놓기</h3>
+      <p class="muted">전화로 아래 세 가지만 말씀해 주세요.</p>
+      <ul class="checks">
+        <li>매물 주소와 층</li>
+        <li>임대, 매매, 양도 중 무엇인지</li>
+        <li>희망 조건과 비워지는 날짜</li>
+      </ul>
+      <a class="big-call" href="tel:0534284989"><small>매물 접수 전화 상담</small><span style="white-space:nowrap;font-size:clamp(20px,6.4vw,32px)"><svg class="ic"><use href="#i-phone"/></svg>053-428-4989</span></a>
+    </div>
   </div>
 </section>
 
@@ -175,21 +169,10 @@
 </footer>
 
 <div class="float">
-  <button class="fl-quick" id="quickBtn"><svg class="ic"><use href="#i-chat"/></svg>빠른 문의</button>
-  <a class="fl-call" href="tel:0534284989"><svg class="ic"><use href="#i-phone"/></svg>전화 상담</a>
+  <a class="fl-call" style="grid-column:1/-1" href="tel:0534284989"><svg class="ic"><use href="#i-phone"/></svg>전화 상담</a>
 </div>
 
 <div class="modal" id="detail" hidden><div class="modal-box wide" role="dialog" aria-modal="true"><button class="x" data-close aria-label="닫기">×</button><div id="detailBody"></div></div></div>
-
-<div class="modal" id="quick" hidden><div class="modal-box" role="dialog" aria-modal="true"><button class="x" data-close aria-label="닫기">×</button>
-  <h3>빠른 문의</h3><p class="muted">이름과 연락처만 남기시면 대표님이 바로 연락드립니다.</p>
-  <form class="form" id="quickForm">
-    <label>이름<input name="name" required></label>
-    <label>연락처<input name="phone" type="tel" required placeholder="010-0000-0000"></label>
-    <label>문의 내용<textarea name="memo" rows="3" placeholder="관심 매물 번호나 궁금한 점"></textarea></label>
-    <label class="agree"><input type="checkbox" required> 상담을 위한 연락처 수집·이용에 동의합니다</label>
-    <button class="btn-dark" type="submit">문의 남기기</button>
-  </form></div></div>
 
 <div class="modal" id="admin" hidden><div class="modal-box wide" role="dialog" aria-modal="true"><button class="x" data-close aria-label="닫기">×</button><div id="adminBody"></div></div></div>
 
