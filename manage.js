@@ -1,0 +1,162 @@
+/* 매물 관리: 저장하면 손님이 보는 홈페이지(listings.json, img/items/)에 바로 올린다. 열쇠는 이 컴퓨터에만 저장한다. */
+(() => {
+"use strict";
+const REPO = "korea16550-hash/woori-realty", BRANCH = "main", KEY = "woori_publish_key_v1", OLD = "woori_items_v1";
+const REGIONS = ["동성로, 반월당, 교동", "대구전지역", "서울,경기", "부산 및 전국"];
+const TYPES = ["카페·디저트", "음식점·주점", "뷰티·패션·판매업", "병원·학원", "업종무관"];
+const REGION_MAP = { "동성로·공평동": REGIONS[0], "반월당·교동": REGIONS[0], "대구 전역": REGIONS[1], "서울·수도권": REGIONS[2], "부산·전국": REGIONS[3] };
+const TYPE_MAP = { "뷰티·패션": TYPES[2], "병의원·학원": TYPES[3] };
+const FIELDS = ["id", "title", "region", "type", "deal", "addr", "deposit", "rent", "premium", "unit", "size", "floor", "total", "maint", "parking", "detail", "isNew", "status", "imgs"];
+const MAX = 20;
+const $ = s => document.querySelector(s), app = $("#app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const digits = s => Number(String(s ?? "").replace(/[^\d]/g, "")) || 0;
+const won = v => { v = Math.round(Number(v) || 0); if (v <= 0) return "0원"; const e = Math.floor(v / 1e8), m = Math.floor(v % 1e8 / 1e4), r = v % 1e4; return [e && e.toLocaleString("ko-KR") + "억", m && m.toLocaleString("ko-KR") + "만", r && r.toLocaleString("ko-KR")].filter(Boolean).join(" ") + "원"; };
+const price = x => x.deal === "매매" ? `매매 ${won(x.deposit)}` : `보증 ${won(x.deposit)} / 월 ${won(x.rent)}${x.premium ? ` / 권리 ${won(x.premium)}` : " / 무권리"}`;
+/* 방금 올린 사진은 홈페이지에 퍼지기 전이라 저장소에서 바로 보여 준다 */
+const src = s => s.startsWith("data:") ? s : `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${s}`;
+const busy = t => { $("#busy").hidden = !t; $("#busy").textContent = t || ""; };
+const say = t => { $("#msg").textContent = t; $("#msg").hidden = false; clearTimeout(say.h); say.h = setTimeout(() => $("#msg").hidden = true, 6000); };
+const getKey = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
+
+let items = [], online = false, edit = null, draft = [], saving = false;
+
+async function gh(path, opt = {}, key = getKey()) {
+  let r;
+  try { r = await fetch(`https://api.github.com/repos/${REPO}${path}`, { ...opt, cache: "no-store", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${key}`, ...(opt.headers || {}) } }); }
+  catch { throw new Error("인터넷 연결을 확인해 주세요."); }
+  if (r.ok) return r;
+  const e = new Error(r.status === 401 ? "열쇠가 맞지 않거나 기한이 지났습니다." : r.status === 403 || r.status === 404 ? "이 열쇠로는 홈페이지에 올릴 수 없습니다." : r.status === 409 || r.status === 422 ? "다른 곳에서 먼저 바뀌었습니다. 새로고침한 뒤 다시 해 주세요." : `올리지 못했습니다. (${r.status})`);
+  e.status = r.status; throw e;
+}
+const post = (p, b, method = "POST") => gh(p, { method, body: JSON.stringify(b) }).then(r => r.json());
+
+function clean(x) {
+  const y = {}; FIELDS.forEach(k => { if (x[k] !== undefined) y[k] = x[k]; });
+  y.region = REGION_MAP[y.region] || y.region; y.type = TYPE_MAP[y.type] || y.type;
+  if (x.unit !== "won") { ["deposit", "rent", "premium"].forEach(k => y[k] = (Number(x[k]) || 0) * 10000); y.unit = "won"; }
+  if (!Array.isArray(y.imgs)) y.imgs = x.img ? [x.img] : [];
+  if (y.detail === undefined) y.detail = x.say || "";
+  y.status = y.status || "ok"; return y;
+}
+const local = () => { try { return (JSON.parse(localStorage.getItem(OLD)) || []).filter(x => !x.sample).map(clean); } catch { return []; } };
+async function readOnline() {
+  try { const r = await gh(`/contents/listings.json?ref=${BRANCH}`, { headers: { Accept: "application/vnd.github.raw+json" } }); const a = await r.json(); return Array.isArray(a) ? a.map(clean) : []; }
+  catch (e) { if (e.status === 404) return null; throw e; }
+}
+/* 손님에게 보이면 안 되는 글자가 있는지 살핀다. 지우지는 않고 알려만 준다 */
+function warn(x) {
+  const t = [x.title, x.addr, x.detail, x.maint, x.parking].join(" \n "), w = [];
+  if (/01[016789][\s.-]?\d{3,4}[\s.-]?\d{4}/.test(t)) w.push("휴대폰 번호");
+  if (/[가-힣]\s?\d{1,4}(-\d{1,4})?\s?번지|[동가리로길]\s?\d{1,4}-\d{1,4}(?!\d)|\d{2,4}\s?호(?![가-힣선텔])/.test(t)) w.push("번지나 호수");
+  if (/(건물주|임대인|임차인|소유주|사장님?|점주)\s*[:：]?\s*[가-힣]{2,4}\s?(씨|님|연락)/.test(t)) w.push("사람 이름");
+  return w;
+}
+
+/* 사진과 목록을 한 번에 올린다(한 묶음이라 중간에 끊겨도 홈페이지는 그대로다) */
+async function publish(next, note) {
+  if (saving) return false; saving = true;
+  try {
+    busy("준비하는 중입니다…");
+    const head = (await gh(`/git/ref/heads/${BRANCH}`).then(r => r.json())).object.sha;
+    const base = (await gh(`/git/commits/${head}`).then(r => r.json())).tree.sha;
+    const out = next.map(x => ({ ...clean(x), imgs: [...x.imgs] })), tree = [];
+    const all = out.reduce((n, x) => n + x.imgs.filter(s => s.startsWith("data:")).length, 0); let n = 0;
+    for (const x of out) for (let i = 0; i < x.imgs.length; i++) {
+      const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(x.imgs[i]);
+      if (!m) { if (x.imgs[i].startsWith("data:")) throw new Error("열 수 없는 사진이 있습니다: " + x.title); continue; }
+      busy(`사진 올리는 중입니다… ${++n} / ${all}\n창을 닫지 마세요.`);
+      const b = await post("/git/blobs", { content: m[2], encoding: "base64" });
+      const path = `img/items/${x.id}-${b.sha.slice(0, 10)}.${m[1] === "jpeg" ? "jpg" : m[1]}`;
+      tree.push({ path, mode: "100644", type: "blob", sha: b.sha }); x.imgs[i] = path;
+    }
+    busy("홈페이지에 올리는 중입니다…");
+    tree.push({ path: "listings.json", mode: "100644", type: "blob", content: JSON.stringify(out, null, 1) });
+    const t = await post("/git/trees", { base_tree: base, tree });
+    const c = await post("/git/commits", { message: note, tree: t.sha, parents: [head] });
+    await post(`/git/refs/heads/${BRANCH}`, { sha: c.sha, force: false }, "PATCH");
+    items = out; online = true; say("올렸습니다. 1~3분 뒤 손님 화면에 보입니다."); return true;
+  } catch (e) { say(e.message); return false; }
+  finally { busy(""); saving = false; }
+}
+
+function keyView(err) {
+  app.innerHTML = `<h1>매물 관리</h1><p class="m">처음 한 번만 하시면 됩니다.</p><form class="c" id="kf"><h2>홈페이지 열쇠 넣기</h2>
+    <p class="m">이 컴퓨터에서 홈페이지에 매물을 올릴 수 있게 하는 열쇠입니다. 이 컴퓨터에만 저장됩니다.</p>
+    <label>열쇠<input name="k" type="password" autocomplete="off" required></label><p class="w" role="alert">${esc(err || "")}</p><button class="p big">시작하기</button></form>`;
+  $("#kf").onsubmit = async e => {
+    e.preventDefault(); const k = e.target.k.value.trim(); busy("열쇠를 확인하는 중입니다…");
+    try { const r = await gh("", {}, k).then(r => r.json()); if (!r.permissions || !r.permissions.push) throw new Error("이 열쇠에는 올리는 권한이 없습니다."); localStorage.setItem(KEY, k); busy(""); start(); }
+    catch (x) { busy(""); keyView(x.message); }
+  };
+}
+function listView() {
+  const bad = items.filter(x => warn(x).length).length;
+  app.innerHTML = `<h1>매물 관리</h1><p class="m">${online ? `손님 화면에 매물 ${items.length}건이 올라가 있습니다. 저장하면 바로 손님 화면에 올라갑니다.` : `이 컴퓨터에만 있는 매물 ${items.length}건입니다. 아직 손님 화면에는 없습니다.`}</p>
+    ${!online && items.length ? `<div class="c"><h2>처음 한 번, 손님 화면에 올리기</h2><p class="m">아래 매물을 살펴보시고, 손님에게 보이면 안 되는 내용은 <b>수정</b>에서 지우세요.${bad ? ` 확인이 필요한 매물이 <b>${bad}건</b> 있습니다.` : ""}</p><button class="p big" data-all>매물 ${items.length}건 손님 화면에 올리기</button></div>` : ""}
+    <div class="c"><button class="p big" data-new>+ 새 매물 등록</button><div style="height:14px"></div>
+    ${items.map(x => { const w = warn(x); return `<div class="r">${x.imgs[0] ? `<img src="${esc(src(x.imgs[0]))}" alt="">` : `<span class="n"></span>`}<div><b>${esc(x.title)}</b>${x.status === "done" ? ` <span class="done">[계약완료]</span>` : ""}<br><span class="m">${esc(price(x))} · 사진 ${x.imgs.length}장</span>${w.length ? `<br><span class="w">확인: ${w.join(", ")}처럼 보이는 글자가 있습니다</span>` : ""}</div>
+      <div class="a"><button data-ed="${x.id}">수정</button><button data-dn="${x.id}">${x.status === "done" ? "다시 진행" : "계약완료"}</button><button class="d" data-rm="${x.id}">삭제</button></div></div>`; }).join("") || `<p class="m">아직 매물이 없습니다.</p>`}</div>
+    <p class="m"><a href="./" target="_blank" rel="noopener">손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터에서 열쇠 지우기</button></p>`;
+}
+function formView(id) {
+  edit = id; const x = id ? items.find(i => i.id === id) : { region: REGIONS[0], type: TYPES[4], deal: "임대", imgs: [] }; draft = [...x.imgs];
+  const opt = (a, v) => (v && !a.includes(v) ? [v, ...a] : a).map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("");
+  const t = (n, l, ph = "") => `<label>${l}<input name="${n}" value="${esc(x[n])}" placeholder="${ph}"></label>`;
+  const m = (n, l, ph) => `<label>${l}<input name="${n}" inputmode="numeric" autocomplete="off" data-m value="${x[n] ? Number(x[n]).toLocaleString("ko-KR") : ""}" placeholder="${ph}"><small data-a="${n}">${x[n] ? won(x[n]) : ""}</small></label>`;
+  app.innerHTML = `<h1>${id ? "매물 수정" : "새 매물 등록"}</h1><p class="m">손님 이름과 전화번호, 정확한 번지와 호수는 적지 마세요.</p><form class="c" id="f"><div class="g">
+    <label class="f">매물 제목<input name="title" required value="${esc(x.title)}"></label>
+    <label>지역<select name="region">${opt(REGIONS, x.region)}</select></label><label>업종<select name="type">${opt(TYPES, x.type)}</select></label>
+    <label>거래<select name="deal">${opt(["임대", "양도", "매매"], x.deal)}</select></label>${t("addr", "소재지 (동까지만)", "대구 중구 공평동")}
+    ${m("deposit", "보증금 (매매는 매매가)", "30000000")}${m("rent", "월세", "1500000")}${m("premium", "권리금 (없으면 비움)", "50000000")}
+    <label>전용면적(평)<input name="size" type="number" step="0.1" min="0" value="${esc(x.size)}"></label>${t("floor", "해당 층", "1층")}${t("total", "총 층수", "5층")}${t("maint", "관리비")}${t("parking", "주차")}
+    <label class="f">물건 상세<textarea name="detail" rows="9">${esc(x.detail)}</textarea></label>
+    <div class="f"><label>사진 (여러 장 한 번에 고를 수 있습니다)<input name="file" type="file" accept="image/*" multiple></label><div class="ph" id="ph"></div></div>
+    <label class="f"><input type="checkbox" name="isNew"${x.isNew ? " checked" : ""}>새 매물(NEW) 표시</label></div>
+    <div style="display:flex;gap:10px;margin-top:18px"><button class="p" style="flex:1;padding:16px;font-size:20px">${online ? "저장하고 손님 화면에 올리기" : "저장"}</button><button type="button" data-back>취소</button></div></form>`;
+  photos(); scrollTo(0, 0);
+  const f = $("#f");
+  f.querySelectorAll("[data-m]").forEach(i => i.oninput = () => { const v = digits(i.value); i.value = v ? v.toLocaleString("ko-KR") : ""; f.querySelector(`[data-a="${i.name}"]`).textContent = v ? won(v) : ""; });
+  f.file.onchange = async () => {
+    const fs = [...f.file.files], room = MAX - draft.length; let bad = 0; busy("사진을 줄이는 중입니다…");
+    for (const p of fs.slice(0, room)) { const s = await shrink(p); s ? draft.push(s) : bad++; }
+    busy(""); f.file.value = ""; photos();
+    if (bad) say(`${bad}장은 열 수 없는 사진이라 빠졌습니다. JPG나 PNG로 올려 주세요.`); else if (fs.length > room) say(`사진은 매물 하나에 ${MAX}장까지입니다.`);
+  };
+  f.onsubmit = async e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(f).entries());
+    const rec = clean({ ...(id ? x : { id: Date.now(), status: "ok" }), title: d.title.trim(), region: d.region, type: d.type, deal: d.deal, addr: d.addr.trim(), deposit: digits(d.deposit), rent: digits(d.rent), premium: digits(d.premium), unit: "won", size: +d.size || 0, floor: d.floor, total: d.total, maint: d.maint, parking: d.parking, detail: d.detail.trim(), isNew: !!d.isNew, imgs: [...draft] });
+    const w = warn(rec); if (w.length && !confirm(`${w.join(", ")}처럼 보이는 글자가 있습니다.\n손님에게 보여도 괜찮으면 확인을 누르세요.`)) return;
+    const next = id ? items.map(i => i.id === id ? rec : i) : [rec, ...items];
+    if (!online && id) { items = next; say("고쳤습니다. 아직 손님 화면에는 안 올라갔습니다."); return listView(); }
+    if (!online && items.length) return say("먼저 지금 있는 매물을 손님 화면에 올려 주세요.");
+    if (await publish(next, `매물 ${id ? "수정" : "등록"}: ${rec.title}`)) listView();
+  };
+}
+function photos() { $("#ph").innerHTML = draft.map((s, i) => `<figure><img src="${esc(src(s))}" alt="사진 ${i + 1}"><button type="button" data-top="${i}"${i ? "" : " disabled"}>${i ? "대표로" : "대표"}</button> <button type="button" class="d" data-cut="${i}">빼기</button></figure>`).join(""); }
+function shrink(file) {
+  return new Promise(res => { const r = new FileReader(); r.onerror = () => res(null);
+    r.onload = () => { const im = new Image(); im.onerror = () => res(null); im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .8)); }; im.src = r.result; }; r.readAsDataURL(file); });
+}
+app.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if ("new" in d) { if (!online && items.length) return say("먼저 지금 있는 매물을 손님 화면에 올려 주세요."); return formView(null); }
+  if (d.ed) return formView(+d.ed); if ("back" in d) return listView();
+  if (d.top) { draft.unshift(...draft.splice(+d.top, 1)); return photos(); } if (d.cut) { draft.splice(+d.cut, 1); return photos(); }
+  if ("all" in d) { const n = items.filter(x => warn(x).length).length; if (confirm(`${n ? `확인이 필요한 매물이 ${n}건 있습니다.\n` : ""}매물 ${items.length}건을 손님 화면에 올릴까요?`) && await publish(items, `매물 ${items.length}건 처음 올리기`)) listView(); return; }
+  if (d.dn || d.rm) {
+    const id = +(d.dn || d.rm), x = items.find(i => i.id === id); if (d.rm && !confirm(`"${x.title}"\n이 매물을 내릴까요?`)) return;
+    const next = d.rm ? items.filter(i => i.id !== id) : items.map(i => i.id === id ? { ...i, status: i.status === "done" ? "ok" : "done" } : i);
+    if (!online) { items = next; return listView(); }
+    if (await publish(next, `매물 ${d.rm ? "내림" : "상태 변경"}: ${x.title}`)) listView(); return;
+  }
+  if ("out" in d && confirm("이 컴퓨터에서 열쇠를 지울까요? 매물은 그대로 있습니다.")) { localStorage.removeItem(KEY); keyView(); }
+});
+async function start() {
+  if (!getKey()) return keyView();
+  busy("매물을 불러오는 중입니다…");
+  try { const o = await readOnline(); online = o !== null; items = o !== null ? o : local(); busy(""); listView(); }
+  catch (e) { busy(""); if (e.status === 401) return keyView(e.message); app.innerHTML = `<h1>매물 관리</h1><div class="c"><p>${esc(e.message)}</p><button class="p" id="re">다시 하기</button></div>`; $("#re").onclick = start; }
+}
+start();
+})();
