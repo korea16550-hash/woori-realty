@@ -1,16 +1,11 @@
-/* 우리공인중개사사무소 — 매물·매거진·상담·관리자 (localStorage 저장) */
+/* 우리공인중개사사무소 — 매물·매거진 (매물은 listings.json, 등록·수정은 manage.html) */
 (() => {
 /* 2026-12-07 현장 최종 확정안: 권역 4가지 · 업종 5가지 */
 const REGIONS = ["전체", "동성로, 반월당, 교동", "대구전지역", "서울,경기", "부산 및 전국"];
-const TYPES = ["카페·디저트", "음식점·주점", "뷰티·패션·판매업", "병원·학원", "업종무관"];
+const TYPES = ["카페·디저트", "음식점·주점", "뷰티·패션·판매업", "병원·학원", "업종무관", "빌딩·토지"];
 /* 예전 이름으로 저장된 매물을 새 이름으로 옮김 */
 const REGION_MAP = { "동성로·공평동": "동성로, 반월당, 교동", "반월당·교동": "동성로, 반월당, 교동", "대구 전역": "대구전지역", "서울·수도권": "서울,경기", "부산·전국": "부산 및 전국" };
 const TYPE_MAP = { "뷰티·패션": "뷰티·패션·판매업", "병의원·학원": "병원·학원" };
-const MAX_PHOTOS = 20;
-const PW = "4989";
-const SAMPLE = [];
-
-const K = { items: "woori_items_v1", inq: "woori_inquiries_v1", cfg: "woori_config_v1" };
 
 const POSTS = [
   { k: "동성로 트렌드", cls: "", t: "동성로, 이제는 '골목'이 답이다", p: "큰길 1층만 고집하기보다 골목 안 개성 있는 공간을 찾는 창업자가 늘고 있어요.",
@@ -27,9 +22,7 @@ const POSTS = [
     body: `<ol><li><b>전화 상담</b> — 업종, 지역, 예산만 알려 주세요.</li><li><b>매물 추리기</b> — 조건에 맞는 자리를 미리 골라 둡니다.</li><li><b>함께 현장 보기</b> — 유동 인구 시간대에 맞춰 같이 둘러봅니다.</li><li><b>서류 확인·계약</b> — 등기부·건축물대장·특약을 함께 읽고 계약합니다.</li></ol>` },
 ];
 
-/* ---------- 저장소 ---------- */
-const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("저장 공간이 가득 찼어요. 사진 크기를 줄여 주세요."); return false; } };
+/* ---------- 매물 ---------- */
 let items = []; /* 공개 매물은 listings.json 에서 읽는다 */
 /* 예전 형식(만 원 단위·사진 1장·담당자 한줄평·옛 권역 이름) → 새 형식(원 단위·사진 여러 장·물건상세) */
 function migrate(list) {
@@ -43,7 +36,6 @@ function migrate(list) {
   });
   return changed;
 }
-let cfg = load(K.cfg, { regNo: "" });
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* 원 단위 금액 → 한국식 표기: 150000000 → "1억 5,000만원", 700000 → "70만원", 1234500 → "123만 4,500원" */
@@ -55,7 +47,6 @@ const won = v => {
   if (rest) p.push(rest.toLocaleString("ko-KR"));
   return p.join(" ") + "원";
 };
-const digits = s => Number(String(s ?? "").replace(/[^\d]/g, "")) || 0;
 const cover = x => (x.imgs && x.imgs[0]) || "";
 const ICON = {
   prev: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`,
@@ -64,7 +55,17 @@ const ICON = {
 };
 const priceLine = x => x.deal === "매매" ? `매매 ${won(x.deposit)}` : `보증 ${won(x.deposit)} / 월 ${won(x.rent)}`;
 const premLine = x => x.deal === "매매" ? "" : (Number(x.premium) ? `권리 ${won(x.premium)}` : "무권리");
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600); }
+/* 면적은 ㎡로만 보여 준다. 예전 '평' 값(areaUnit 없음)은 곱해서 바꾸지 않고 숨긴다 */
+const isLand = x => x.areaKind === "대지면적";
+const m2 = v => Number(v).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "㎡";
+const areaText = x => x.areaUnit === "m2" && Number(x.size) > 0 ? (x.areaApprox ? "약 " : "") + m2(x.size) : "";
+const areaShort = x => { const a = areaText(x); return a && ({ "연면적": "연면적 ", "대지면적": "대지 ", "전용면적": "전용 " }[x.areaKind] || "") + a; };
+const str = v => String(v ?? "").trim();
+const floorText = x => { const f = str(x.floor); return isLand(x) ? "" : f === "전층" ? "전체" : /^\d+$/.test(f) ? f + "층" : f; };
+const totalText = x => { const f = str(x.total); return isLand(x) || !f ? "" : "총 " + (/^\d+$/.test(f) ? f + "층" : f.replace(/^총\s*/, "")); };
+const count = (v, u) => { const s = str(v); return /^\d+$/.test(s) ? s + u : s; };
+const maintText = v => { const s = str(v).replace(/,/g, ""); return s === "0" ? "" : /^\d{5,}$/.test(s) ? "월 " + won(s) : str(v); };
+const OFFICE = [["상호", "우리공인중개사사무소"], ["대표", "김광호"], ["소재지", "대구광역시 중구 공평동 57-8, 2층"], ["전화", "053-428-4989"], ["등록번호", "27110-2016-00045"]];
 
 /* ---------- 필터 ---------- */
 const state = { region: "전체", type: "전체", budget: 0 };
@@ -82,7 +83,7 @@ function renderGrid() {
         <span class="badge ${x.status === "done" ? "done" : ""}">${x.status === "done" ? "계약완료" : esc(x.deal)}</span>${x.sample ? `<span class="tag-sample">예시</span>` : ""}
         ${x.imgs && x.imgs.length > 1 ? `<span class="ph-count">${ICON.photo}${x.imgs.length}</span>` : ""}</div>
       <div class="bd"><h3>${esc(x.title)}</h3>
-        <p class="line">${esc(x.deal)} · ${esc(x.region)} · ${esc(x.floor)} · ${esc(x.size)}평</p>
+        <p class="line">${[x.deal, x.region, floorText(x), areaShort(x)].filter(Boolean).map(esc).join(" · ")}</p>
         <p class="pr">${priceLine(x)}${premLine(x) ? ` / ${premLine(x)}` : ""}</p></div>
     </article>`).join("");
   const none = items.length === 0;
@@ -120,21 +121,33 @@ function openDetail(id) {
       </div>
       ${n > 1 ? `<div class="gal-thumbs">${imgs.map((s, i) => `<button class="${i ? "" : "on"}" data-gi="${i}" aria-label="사진 ${i + 1} 보기"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
     </div>`;
+  /* 비어 있는 칸은 숨긴다. 토지는 층·방향·사용승인일·입주가능일·화장실을 보이지 않는다 */
+  const land = isLand(x), area = areaText(x);
+  const rows = [
+    ["거래 형태", x.deal],
+    ["금액", [priceLine(x), premLine(x)].filter(Boolean).join(" · ")],
+    ["소재지", str(x.addr) && `${str(x.addr)} (상세 주소는 상담 시 안내)`],
+    [x.areaKind || "면적", area && area + (str(x.areaNote) ? ` (${str(x.areaNote)})` : "")],
+    ["대지면적", !land && Number(x.landSize) > 0 ? m2(x.landSize) : ""],
+    ["해당층/총층", [floorText(x), totalText(x)].filter(Boolean).join(" / ")],
+    ["건축물 용도", str(x.use)],
+    ["방향", !land && str(x.direction) ? `${str(x.direction)} (주된 출입구 기준)` : ""],
+    ["사용승인일", land ? "" : str(x.approved)],
+    ["입주가능일", land ? "" : str(x.moveIn)],
+    ["화장실", land ? "" : count(x.toilets, "개")],
+    ["관리비", maintText(x.maint)],
+    ["주차", count(x.parking, "대")],
+  ];
   $("#detailBody").innerHTML = `<div class="dt">${gal}
     <div><span class="meta">${esc(x.region)} · ${esc(x.type)}</span><h3>${esc(x.title)}</h3>
     ${x.status === "done" ? `<p class="badge done" style="position:static;display:inline-block">계약완료된 매물입니다</p>` : ""}
     <table>
-      <tr><th>거래 형태</th><td>${esc(x.deal)}</td></tr>
-      <tr><th>금액</th><td>${priceLine(x)} ${premLine(x) ? "· " + premLine(x) : ""}</td></tr>
-      <tr><th>소재지</th><td>${esc(x.addr)} (상세 주소는 상담 시 안내)</td></tr>
-      <tr><th>전용면적</th><td>${esc(x.size)}평 (약 ${(x.size * 3.3058).toFixed(1)}㎡)</td></tr>
-      <tr><th>해당층/총층</th><td>${esc(x.floor)} / ${esc(x.total)}</td></tr>
-      <tr><th>관리비</th><td>${esc(x.maint || "문의")}</td></tr>
-      <tr><th>주차</th><td>${esc(x.parking || "문의")}</td></tr>
+      ${rows.filter(r => r[1]).map(r => `<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join("")}
     </table>
     ${x.detail ? `<div class="detail-text"><b>물건상세</b><p>${esc(x.detail)}</p></div>` : ""}
     ${x.sample ? `<p class="muted tiny" style="margin-top:8px">※ 홈페이지 예시 매물입니다.</p>` : ""}
-    <div class="cta"><a class="btn-main" href="tel:0534284989">전화 문의</a></div></div></div>`;
+    <div class="cta"><a class="btn-main" href="tel:0534284989">전화 문의</a></div>
+    <dl class="office">${OFFICE.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div></div>`;
   openModal("#detail");
   bindGallery();
 }
@@ -159,142 +172,6 @@ function openPost(i) { const p = POSTS[i]; $("#detailBody").innerHTML = `<div cl
 /* ---------- 매거진 ---------- */
 $("#mag").innerHTML = POSTS.map((p, i) => `<article class="post ${p.cls}" data-i="${i}"><span class="k">${p.k}</span><h4>${p.t}</h4><p>${p.p}</p><span class="more" aria-hidden="true">→</span></article>`).join("");
 
-/* ---------- 관리자 ---------- */
-let adminTab = "list", editing = null;
-let draftImgs = [], draftFor = null;   /* 등록·수정 중인 매물의 사진 목록 (저장 전) */
-$("#adminBtn").onclick = () => {
-  if (sessionStorage.getItem("woori_admin") === "1") return openAdmin();
-  $("#adminBody").innerHTML = `<h3>관리자 로그인</h3><p class="muted">대표님 전용 메뉴입니다.</p>
-    <form class="form" id="pwForm" style="margin-top:14px"><label>비밀번호<input type="password" inputmode="numeric" name="pw" autofocus required></label><button class="btn-main">들어가기</button></form>`;
-  openModal("#admin");
-  $("#pwForm").onsubmit = e => { e.preventDefault(); if (e.target.pw.value === PW) { sessionStorage.setItem("woori_admin", "1"); openAdmin(); } else toast("비밀번호가 맞지 않아요"); };
-};
-function openAdmin() {
-  const inq = load(K.inq, []);
-  const tabs = `<div class="adm-tabs">${[["list", "매물 관리"], ["form", editing ? "매물 수정" : "새 매물 등록"], ["inq", `문의함 (${inq.length})`], ["set", "설정"]]
-    .map(([k, n]) => `<button class="${adminTab === k ? "btn-main" : "btn-ghost"} sm" data-at="${k}" style="padding:9px 14px">${n}</button>`).join("")}</div>`;
-  let body = "";
-  if (adminTab === "list") {
-    body = `<div class="adm-list">${items.map(x => `<div class="adm-row"><img src="${esc(cover(x))}" alt="">
-      <div><b>${esc(x.title)}</b>${x.sample ? ` <span class="muted tiny">(예시)</span>` : ""}<br><span class="muted tiny">${esc(x.region)} · ${priceLine(x)} · ${x.status === "done" ? "계약완료" : "진행 중"}</span></div>
-      <div class="acts"><button class="btn-ghost sm" data-edit="${x.id}">수정</button>
-      <button class="btn-ghost sm" data-done="${x.id}">${x.status === "done" ? "진행 중으로" : "계약완료"}</button>
-      <button class="btn-danger" data-del="${x.id}">삭제</button></div></div>`).join("") || `<p class="muted">등록된 매물이 없어요.</p>`}</div>
-      <button class="btn-main" data-at="form">+ 새 매물 등록</button>`;
-  } else if (adminTab === "form") {
-    const x = editing ? items.find(i => i.id === editing) : { region: REGIONS[1], type: TYPES[0], deal: "임대", imgs: [] };
-    if (draftFor !== (editing || "new")) { draftImgs = [...(x.imgs || [])]; draftFor = editing || "new"; }
-    const opt = (arr, v) => (v && !arr.includes(v) ? [v, ...arr] : arr).map(a => `<option ${a === v ? "selected" : ""}>${esc(a)}</option>`).join("");
-    const money = (name, label, v, ph) => `<label>${label}<input name="${name}" inputmode="numeric" autocomplete="off" data-money value="${v ? Number(v).toLocaleString("ko-KR") : ""}" placeholder="${ph}"><small class="amt" data-amt="${name}">${v ? won(v) : ""}</small></label>`;
-    body = `<form class="form" id="itemForm"><div class="adm-grid">
-      <label class="full">매물 제목<input name="title" required value="${esc(x.title)}" placeholder="예: 동성로 1층 무권리 상가"></label>
-      <label>권역<select name="region">${opt(REGIONS.slice(1), x.region)}</select></label>
-      <label>업종<select name="type">${opt(TYPES, x.type)}</select></label>
-      <label>거래 형태<select name="deal">${opt(["임대", "양도", "매매"], x.deal)}</select></label>
-      <label>소재지(동까지)<input name="addr" value="${esc(x.addr)}" placeholder="대구 중구 공평동"></label>
-      ${money("deposit", "보증금(단위 원)", x.deposit, "예: 30000000 (매매는 매매가)")}
-      ${money("rent", "월세(단위 원)", x.rent, "예: 1500000")}
-      ${money("premium", "권리금(단위 원)", x.premium, "예: 50000000 (0 = 무권리)")}
-      <label>전용면적(평)<input name="size" type="number" step="0.1" min="0" value="${esc(x.size)}"></label>
-      <label>해당 층<input name="floor" value="${esc(x.floor)}" placeholder="1층"></label>
-      <label>총 층수<input name="total" value="${esc(x.total)}" placeholder="5층"></label>
-      <label>관리비<input name="maint" value="${esc(x.maint)}"></label>
-      <label>주차<input name="parking" value="${esc(x.parking)}"></label>
-      <label class="full">물건상세<textarea name="detail" rows="10" class="detail-input" placeholder="위치·유동 인구, 시설 상태, 넘겨받는 집기, 영업 조건, 입주 가능일 등을 자유롭게 길게 적어 주세요.">${esc(x.detail)}</textarea></label>
-      <div class="full photo-field"><label>사진 (여러 장을 한 번에 골라 올릴 수 있어요 · 휴대폰 사진 그대로 올려도 자동으로 줄여요)<input name="file" type="file" accept="image/*" multiple></label>
-        <p class="muted tiny" id="photoInfo"></p><div class="photo-list" id="photoList"></div></div>
-      <label class="agree full"><input type="checkbox" name="isNew" ${x.isNew ? "checked" : ""}> NEW 표시</label>
-      </div>
-      <div style="display:flex;gap:8px"><button class="btn-main">${editing ? "수정 저장" : "등록하기"}</button>${editing ? `<button type="button" class="btn-ghost" data-cancel>취소</button>` : ""}</div></form>`;
-  } else if (adminTab === "inq") {
-    body = inq.length ? inq.map((q, i) => `<div class="inq"><b>${esc(q.kind)}</b> · <span class="muted">${esc(q.at)}</span><br>
-      ${Object.entries(q).filter(([k]) => !["kind", "at"].includes(k)).map(([k, v]) => `${esc({ type: "업종", region: "지역", deposit: "보증금", rent: "월세", phone: "연락처", memo: "내용", addr: "주소", deal: "거래", size: "면적", price: "조건", name: "이름" }[k] || k)}: ${esc(v)}`).join(" · ")}
-      <div style="margin-top:6px"><a class="btn-ghost sm" href="tel:${esc(q.phone)}">전화</a> <button class="btn-danger" data-delinq="${i}">처리 완료(삭제)</button></div></div>`).join("")
-      : `<p class="muted">아직 들어온 문의가 없어요.</p>`;
-    body += `<p class="warn">이 문의함은 지금 이 브라우저에 저장된 것만 보여요. 손님 휴대폰에서 남긴 문의를 받으려면 문의 접수 서비스 연결이 필요합니다.</p>`;
-  } else {
-    body = `<form class="form" id="setForm"><label>중개사무소 등록번호<input name="regNo" value="${esc(cfg.regNo)}" placeholder="예: 27110-2020-00000"></label>
-      <button class="btn-main">저장</button></form>
-      <div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-ghost sm" data-clearsample>예시 매물 모두 내리기</button>
-      <button class="btn-ghost sm" data-reset>매물 모두 비우기</button><button class="btn-ghost sm" data-logout>로그아웃</button></div>`;
-  }
-  $("#adminBody").innerHTML = `<h3>관리자 모드</h3><p class="muted tiny">변경 내용은 이 브라우저에 바로 저장됩니다.</p>${tabs}${body}`;
-  openModal("#admin");
-  const f = $("#itemForm");
-  if (f) {
-    renderPhotos();
-    /* 금액: 숫자만 받아 3자리 쉼표 + 바로 아래에 한국식 표기 미리보기 */
-    f.querySelectorAll("[data-money]").forEach(inp => inp.addEventListener("input", () => {
-      const v = digits(inp.value);
-      inp.value = v ? v.toLocaleString("ko-KR") : "";
-      f.querySelector(`[data-amt="${inp.name}"]`).textContent = v ? won(v) : "";
-    }));
-    f.file.addEventListener("change", async () => {
-      const files = [...f.file.files].filter(fl => fl.type.startsWith("image/"));
-      if (!files.length) return;
-      const room = MAX_PHOTOS - draftImgs.length;
-      if (room <= 0) { toast(`사진은 매물당 ${MAX_PHOTOS}장까지 올릴 수 있어요`); f.file.value = ""; return; }
-      $("#photoInfo").textContent = `사진 ${Math.min(room, files.length)}장 줄이는 중…`;
-      let bad = 0;
-      for (const fl of files.slice(0, room)) { const s = await shrink(fl); if (s) draftImgs.push(s); else bad++; }
-      if (bad) toast(`${bad}장은 열 수 없는 형식이라 빠졌어요 (JPG·PNG로 올려 주세요)`);
-      if (files.length > room) toast(`사진은 매물당 ${MAX_PHOTOS}장까지라 ${files.length - room}장은 빠졌어요`);
-      f.file.value = ""; renderPhotos();
-    });
-    f.onsubmit = e => {
-      e.preventDefault();
-      const d = Object.fromEntries(new FormData(f).entries());
-      const old = editing ? items.find(i => i.id === editing) : null;
-      const rec = { ...(old || {}), title: d.title, region: d.region, type: d.type, deal: d.deal, addr: d.addr,
-        deposit: digits(d.deposit), rent: digits(d.rent), premium: digits(d.premium), unit: "won",
-        size: +d.size || 0, floor: d.floor, total: d.total, maint: d.maint, parking: d.parking, detail: d.detail.trim(),
-        isNew: !!d.isNew, imgs: [...draftImgs], sample: false };
-      delete rec.img; delete rec.say;
-      const backup = old ? { ...old } : null;
-      if (old) Object.assign(old, rec); else items.unshift({ ...rec, id: Date.now(), status: "ok" });
-      if (save(K.items, items)) { toast(old ? "수정했어요" : "새 매물을 등록했어요"); editing = null; draftFor = null; adminTab = "list"; renderGrid(); openAdmin(); }
-      else if (old) { Object.keys(old).forEach(k => delete old[k]); Object.assign(old, backup); }   /* 저장 공간 부족이면 되돌림 */
-      else items.shift();
-    };
-  }
-  const sf = $("#setForm");
-  if (sf) sf.onsubmit = e => { e.preventDefault(); cfg.regNo = sf.regNo.value.trim(); save(K.cfg, cfg); applyCfg(); toast("저장했어요"); };
-}
-/* 등록 화면의 사진 목록: 첫 장이 대표 사진, 순서 바꾸기·빼기 */
-function renderPhotos() {
-  const box = $("#photoList"); if (!box) return;
-  $("#photoInfo").textContent = draftImgs.length ? `사진 ${draftImgs.length}장 · 첫 번째 사진이 목록에 보이는 대표 사진이에요` : "아직 올린 사진이 없어요";
-  box.innerHTML = draftImgs.map((s, i) => `<figure class="${i ? "" : "main"}"><img src="${s}" alt="사진 ${i + 1}">
-    <figcaption>${i ? `<button type="button" data-pmain="${i}">대표로</button>` : `<span>대표</span>`}<button type="button" data-prm="${i}" aria-label="사진 ${i + 1} 빼기">빼기</button></figcaption></figure>`).join("");
-}
-$("#adminBody").addEventListener("click", e => {
-  const d = e.target.dataset;
-  if (d.prm !== undefined) { draftImgs.splice(+d.prm, 1); return renderPhotos(); }
-  if (d.pmain !== undefined) { draftImgs.unshift(...draftImgs.splice(+d.pmain, 1)); return renderPhotos(); }
-  if (d.at) { adminTab = d.at; if (d.at !== "form") { editing = null; draftFor = null; } return openAdmin(); }
-  if (d.edit) { editing = +d.edit; draftFor = null; adminTab = "form"; return openAdmin(); }
-  if (d.done) { const x = items.find(i => i.id === +d.done); x.status = x.status === "done" ? "ok" : "done"; save(K.items, items); renderGrid(); toast(x.status === "done" ? "계약완료로 바꿨어요" : "다시 진행 중으로 바꿨어요"); return openAdmin(); }
-  if (d.del && confirm("이 매물을 삭제할까요?")) { items = items.filter(i => i.id !== +d.del); save(K.items, items); renderGrid(); return openAdmin(); }
-  if (d.delinq !== undefined) { const q = load(K.inq, []); q.splice(+d.delinq, 1); save(K.inq, q); return openAdmin(); }
-  if ("cancel" in d) { editing = null; draftFor = null; adminTab = "list"; return openAdmin(); }
-  if ("clearsample" in d && confirm("예시 매물을 모두 내릴까요?")) { items = items.filter(i => !i.sample); save(K.items, items); renderGrid(); return openAdmin(); }
-  if ("reset" in d && confirm("등록한 매물을 모두 비울까요? (문의함은 그대로)")) { localStorage.removeItem(K.items); items = []; renderGrid(); return openAdmin(); }
-  if ("logout" in d) { sessionStorage.removeItem("woori_admin"); closeModal($("#admin")); toast("로그아웃했어요"); }
-});
-function shrink(file) {
-  /* 긴 변 1000px JPEG로 줄임. 읽을 수 없는 형식(일부 HEIC 등)은 건너뜀 */
-  return new Promise(res => {
-    const r = new FileReader();
-    r.onerror = () => res(null);
-    r.onload = () => { const im = new Image(); im.onerror = () => res(null); im.onload = () => {
-      const k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement("canvas");
-      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .76)); };
-      im.src = r.result; };
-    r.readAsDataURL(file);
-  });
-}
-function applyCfg() { $("#regNo").textContent = cfg.regNo || "27110-2016-00045"; }
-
 /* ---------- 메뉴·등장 효과 ---------- */
 $("#burger").onclick = () => { $("#menu").classList.toggle("open"); $("#top").classList.toggle("menu-open", $("#menu").classList.contains("open")); };
 document.querySelectorAll(".menu a").forEach(a => a.addEventListener("click", () => { $("#menu").classList.remove("open"); $("#top").classList.remove("menu-open"); }));
@@ -303,7 +180,7 @@ const onScroll = () => { nav.classList.toggle("solid", scrollY > 40); const m = 
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
 function observe() {}
 
-renderFilters(); renderGrid(); applyCfg(); observe();
+renderFilters(); renderGrid(); observe();
 
 /* 모든 손님에게 같은 매물 보여 주기 */
 fetch("listings.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : []).then(list => {

@@ -15,3 +15,5 @@ l8.jpg ← Pixabay · Pixabay · https://pixabay.com/photos/4043096/ (Pixabay Co
 
 [히어로 v6, 2026-12-05] hero.jpg = Pixabay 4892245 (AndaDeea) https://pixabay.com/photos/street-view-town-bike-blue-sky-sky-4892245/ — 영국 거리 사진, 대구 아님(이미지 예시)
 [히어로 v6c, 2026-12-05] hero.jpg = 위 4892245 사진에서 영국 국기만 지운 보정본(원본 임시\hero_c4892245.jpg). 영국 거리 사진이라 대구가 아님(이미지 예시) — 대표님 동성로 실사 사진으로 교체 예정
+
+hero-dongseongro.jpg ← 직접 찍은 동성로 사진

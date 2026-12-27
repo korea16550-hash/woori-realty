@@ -381,3 +381,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .photo-list figcaption button { color: var(--mute); } .photo-list figcaption button:hover { color: var(--ink); text-decoration: underline; }
 .modal-box > .x { z-index: 5; background: rgba(250,249,246,.92); }   /* 갤러리 사진 위에서도 닫기 버튼이 보이고 눌리게 */
 @media (max-width: 760px) { .gal-nav { width: 40px; height: 40px; } }
+
+/* 매물 상세 맨 아래: 중개사무소 표시 */
+.office { margin: 24px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.6; }
+.office div { display: flex; gap: 12px; } .office dt { flex: none; width: 64px; color: var(--mute); } .office dd { margin: 0; }
+
+/* 대문 사진: 직접 찍은 동성로 (2026-12-28). 이 내용을 style.css 맨 끝에 붙인다 */
+.hero-bg { background: linear-gradient(90deg, rgba(14,18,24,.42) 0%, rgba(14,18,24,.10) 62%, rgba(14,18,24,0) 100%), linear-gradient(180deg, rgba(14,18,24,.40) 0%, rgba(14,18,24,.04) 20%, rgba(14,18,24,.22) 48%, rgba(14,18,24,.62) 100%), url(img/hero-dongseongro.jpg) 50% 9% / cover no-repeat; }
+@media (max-width: 760px) { .hero-bg { background: linear-gradient(180deg, rgba(14,18,24,.38) 0%, rgba(14,18,24,.02) 18%, rgba(14,18,24,.40) 46%, rgba(14,18,24,.55) 70%, rgba(14,18,24,.66) 100%), url(img/hero-dongseongro.jpg) 23% 50% / cover no-repeat; } }
