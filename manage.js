@@ -32,7 +32,7 @@ async function gh(path, opt = {}, key = getKey()) {
   try { r = await fetch(`https://api.github.com/repos/${REPO}${path}`, { ...opt, cache: "no-store", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${key}`, ...(opt.headers || {}) } }); }
   catch { throw new Error("인터넷 연결을 확인해 주세요."); }
   if (r.ok) return r;
-  const e = new Error(r.status === 401 ? "열쇠가 맞지 않거나 기한이 지났습니다." : r.status === 403 || r.status === 404 ? "이 열쇠로는 홈페이지에 올릴 수 없습니다." : r.status === 409 || r.status === 422 ? "다른 곳에서 먼저 바뀌었습니다. 새로고침한 뒤 다시 해 주세요." : `올리지 못했습니다. (${r.status})`);
+  const e = new Error(r.status === 401 ? "이 컴퓨터의 등록 기한이 지났습니다. 새로고침한 뒤 다시 등록해 주세요." : r.status === 403 || r.status === 404 ? "이 컴퓨터로는 홈페이지에 올릴 수 없습니다." : r.status === 409 || r.status === 422 ? "다른 곳에서 먼저 바뀌었습니다. 새로고침한 뒤 다시 해 주세요." : `올리지 못했습니다. (${r.status})`);
   e.status = r.status; throw e;
 }
 const post = (p, b, method = "POST") => gh(p, { method, body: JSON.stringify(b) }).then(r => r.json());
@@ -87,14 +87,52 @@ async function publish(next, note) {
   finally { busy(""); saving = false; }
 }
 
+/* 이 컴퓨터 비밀번호: 소금을 섞은 값(PBKDF2)만 이 컴퓨터에 저장한다. 통과 표시는 브라우저를 닫으면 사라지는 쿠키에 둔다 */
+const LOCK = "woori_manage_lock_v1", PASS = "woori_manage_open", ROUNDS = 310000;
+const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const cookie = v => { document.cookie = `${PASS}=${v}; path=${location.pathname}; SameSite=Strict${location.protocol === "https:" ? "; Secure" : ""}${v ? "" : "; max-age=0"}`; };
+const isOpen = () => document.cookie.split("; ").includes(`${PASS}=1`);
+const getLock = () => { try { const l = JSON.parse(localStorage.getItem(LOCK)); return l && l.salt && l.hash && l.rounds ? l : null; } catch { return null; } };
+async function mix(pw, salt, rounds) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds }, k, 256)));
+}
+function deviceView() {
+  app.innerHTML = `<div class="c" style="text-align:center;padding:48px 20px"><h1 style="font-size:32px;line-height:1.5;word-break:keep-all">매물 관리는 사무실 컴퓨터에서 열어 주세요</h1></div>
+    <p style="text-align:center"><button data-reg style="font-size:15px;font-weight:400;padding:8px 12px">이 컴퓨터를 처음 등록하기</button></p>`;
+}
+function setView(err) {
+  app.innerHTML = `<h1>매물 관리</h1><form class="c" id="sf"><h2>앞으로 쓸 비밀번호를 정해 주세요</h2><p class="m">같은 번호를 두 번 넣으세요. 숫자 4자리도 됩니다.</p>
+    <label>비밀번호<input name="a" type="password" autocomplete="off" required minlength="4"></label><div style="height:14px"></div><label>한 번 더<input name="b" type="password" autocomplete="off" required></label>
+    <p class="w" role="alert">${esc(err || "")}</p><button class="p big">정하기</button></form>`;
+  const f = $("#sf"); f.a.focus();
+  f.onsubmit = async e => {
+    e.preventDefault(); const a = f.a.value; if (getLock()) return gate(); if (a !== f.b.value) return setView("두 번호가 서로 다릅니다. 다시 넣어 주세요.");
+    busy("잠시만 기다려 주세요…");
+    try { const salt = crypto.getRandomValues(new Uint8Array(16)); localStorage.setItem(LOCK, JSON.stringify({ salt: b64(salt), rounds: ROUNDS, hash: await mix(a, salt, ROUNDS) })); cookie("1"); busy(""); start(); }
+    catch { busy(""); setView("비밀번호를 저장하지 못했습니다. 다시 해 주세요."); }
+  };
+}
+function lockView(err) {
+  app.innerHTML = `<h1>매물 관리</h1><form class="c" id="lf"><label>비밀번호<input name="a" type="password" autocomplete="off" required></label><p class="w" role="alert">${esc(err || "")}</p><button class="p big">들어가기</button></form>`;
+  const f = $("#lf"); f.a.focus();
+  f.onsubmit = async e => {
+    e.preventDefault(); const l = getLock(); if (!l) return gate(); busy("확인하는 중입니다…"); let ok = false;
+    try { ok = await mix(f.a.value, unb64(l.salt), l.rounds) === l.hash; } catch { }
+    busy(""); if (!ok) return lockView("비밀번호가 다릅니다"); cookie("1"); start();
+  };
+}
+/* 등록 안 된 기기 → 안내, 비밀번호 없음 → 정하기, 있음 → 묻기, 이미 통과 → 매물 목록 */
+function gate() { if (!getKey()) return deviceView(); if (!getLock()) return setView(); return isOpen() ? start() : lockView(); }
+
 function keyView(err) {
   app.innerHTML = `<h1>매물 관리</h1><p class="m">처음 한 번만 하시면 됩니다.</p><form class="c" id="kf"><h2>홈페이지 열쇠 넣기</h2>
     <p class="m">이 컴퓨터에서 홈페이지에 매물을 올릴 수 있게 하는 열쇠입니다. 이 컴퓨터에만 저장됩니다.</p>
     <label>열쇠<input name="k" type="password" autocomplete="off" required></label><p class="w" role="alert">${esc(err || "")}</p><button class="p big">시작하기</button></form>`;
   $("#kf").onsubmit = async e => {
     e.preventDefault(); const k = e.target.k.value.trim(); busy("열쇠를 확인하는 중입니다…");
-    try { const r = await gh("", {}, k).then(r => r.json()); if (!r.permissions || !r.permissions.push) throw new Error("이 열쇠에는 올리는 권한이 없습니다."); localStorage.setItem(KEY, k); busy(""); start(); }
-    catch (x) { busy(""); keyView(x.message); }
+    try { const r = await gh("", {}, k).then(r => r.json()); if (!r.permissions || !r.permissions.push) throw new Error("이 열쇠에는 올리는 권한이 없습니다."); localStorage.setItem(KEY, k); busy(""); gate(); }
+    catch (x) { busy(""); keyView(x.status === 401 ? "열쇠가 맞지 않거나 기한이 지났습니다." : x.status === 403 || x.status === 404 ? "이 열쇠로는 홈페이지에 올릴 수 없습니다." : x.message); }
   };
 }
 function listView() {
@@ -104,7 +142,7 @@ function listView() {
     <div class="c"><button class="p big" data-new>+ 새 매물 등록</button><div style="height:14px"></div>
     ${items.map(x => { const w = warn(x); return `<div class="r">${x.imgs[0] ? `<img src="${esc(src(x.imgs[0]))}" alt="">` : `<span class="n"></span>`}<div><b>${esc(x.title)}</b>${x.status === "done" ? ` <span class="done">[계약완료]</span>` : ""}<br><span class="m">${esc(price(x))} · 사진 ${x.imgs.length}장</span>${w.length ? `<br><span class="w">확인: ${w.join(", ")}처럼 보이는 글자가 있습니다</span>` : ""}${missing(x).length ? `<br><span class="miss">빠진 칸: ${missing(x).join(", ")}</span>` : ""}</div>
       <div class="a"><button data-ed="${x.id}">수정</button><button data-dn="${x.id}">${x.status === "done" ? "다시 진행" : "계약완료"}</button><button class="d" data-rm="${x.id}">삭제</button></div></div>`; }).join("") || `<p class="m">아직 매물이 없습니다.</p>`}</div>
-    <p class="m"><a href="./" target="_blank" rel="noopener">손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터에서 열쇠 지우기</button></p>`;
+    <p class="m"><a href="./" target="_blank" rel="noopener">손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터 등록 지우기</button></p>`;
 }
 function formView(id) {
   edit = id; const x = id ? items.find(i => i.id === id) : { region: REGIONS[0], type: TYPES[4], deal: "임대", moveIn: "협의", imgs: [] }; draft = [...x.imgs];
@@ -162,6 +200,7 @@ function shrink(file) {
 }
 app.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if ("reg" in d) return keyView();
   if ("new" in d) { if (!online && items.length) return say("먼저 지금 있는 매물을 손님 화면에 올려 주세요."); return formView(null); }
   if (d.ed) return formView(+d.ed); if ("back" in d) return listView();
   if (d.top) { draft.unshift(...draft.splice(+d.top, 1)); return photos(); } if (d.cut) { draft.splice(+d.cut, 1); return photos(); }
@@ -172,13 +211,12 @@ app.addEventListener("click", async e => {
     if (!online) { items = next; return listView(); }
     if (await publish(next, `매물 ${d.rm ? "내림" : "상태 변경"}: ${x.title}`)) listView(); return;
   }
-  if ("out" in d && confirm("이 컴퓨터에서 열쇠를 지울까요? 매물은 그대로 있습니다.")) { localStorage.removeItem(KEY); keyView(); }
+  if ("out" in d && confirm("이 컴퓨터의 등록을 지울까요? 다시 쓰려면 처음부터 등록해야 합니다. 매물은 그대로 있습니다.")) { localStorage.removeItem(KEY); localStorage.removeItem(LOCK); cookie(""); gate(); }
 });
 async function start() {
-  if (!getKey()) return keyView();
   busy("매물을 불러오는 중입니다…");
   try { const o = await readOnline(); online = o !== null; items = o !== null ? o : local(); busy(""); listView(); }
-  catch (e) { busy(""); if (e.status === 401) return keyView(e.message); app.innerHTML = `<h1>매물 관리</h1><div class="c"><p>${esc(e.message)}</p><button class="p" id="re">다시 하기</button></div>`; $("#re").onclick = start; }
+  catch (e) { busy(""); if (e.status === 401) { app.innerHTML = `<h1>매물 관리</h1><div class="c"><p>이 컴퓨터의 등록 기한이 지났습니다.</p><button class="p" data-reg>이 컴퓨터를 다시 등록하기</button></div>`; return; } app.innerHTML = `<h1>매물 관리</h1><div class="c"><p>${esc(e.message)}</p><button class="p" id="re">다시 하기</button></div>`; $("#re").onclick = start; }
 }
-start();
+gate();
 })();
