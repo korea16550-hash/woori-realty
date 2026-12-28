@@ -182,7 +182,7 @@
   "areaUnit": "m2",
   "areaKind": "연면적",
   "areaApprox": false,
-  "areaNote": "0",
+  "areaNote": "",
   "landSize": 146.8,
   "floor": "전층",
   "total": "2",
