@@ -192,4 +192,18 @@ fetch("listings.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : []).th
   const b = $(".hero-act .btn-line"); if (b) { b.setAttribute("href", "#listings"); b.firstChild.textContent = "매물 보러가기"; }
   renderGrid();
 }).catch(() => {});
+
+/* 관리자 단추: 홈페이지 위에 관리 창을 띄운다. 닫으면 고친 매물이 이 화면에 바로 보인다 */
+const mng = $("#mng"), mngF = $("#mngF");
+$("#manageLink").onclick = e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); mngF.src = "manage.html"; mng.hidden = false; document.body.style.overflow = "hidden";
+};
+const closeMng = () => {
+  const w = mngF.contentWindow;
+  try { if (w.canLeave && !w.canLeave()) return; const next = w.savedItems && w.savedItems(); if (next) { items = next; migrate(items); renderGrid(); } } catch { }
+  mng.hidden = true; mngF.src = "about:blank"; document.body.style.overflow = "";
+};
+$("#mngX").onclick = closeMng;
+addEventListener("keydown", e => { if (e.key === "Escape" && !mng.hidden) closeMng(); });
 })();

@@ -25,15 +25,20 @@ const busy = t => { $("#busy").hidden = !t; $("#busy").textContent = t || ""; };
 const say = t => { $("#msg").textContent = t; $("#msg").hidden = false; clearTimeout(say.h); say.h = setTimeout(() => $("#msg").hidden = true, 6000); };
 const getKey = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
 
-let items = [], online = false, edit = null, draft = [], saving = false, saved = false, dirty = () => false;
+let items = [], online = false, edit = null, draft = [], saving = false, saved = false, changed = false, dirty = () => false;
 
-/* 맨 위에 늘 붙어 있는 나가기 단추. 고치던 것이 있을 때만 한 번 묻는다 */
+/* 맨 위에 늘 붙어 있는 단추. 홈페이지 위에 뜬 창에서는 ×가 나가기라서 나가기 단추를 감춘다. 고치던 것이 있을 때만 한 번 묻는다 */
+const IN = window.top !== window.self; if (IN) document.documentElement.classList.add("in");
 const bar = document.createElement("nav"); bar.id = "bar";
-bar.innerHTML = `<button type="button" id="exit">← 홈페이지로 나가기</button><button type="button" id="tolist" hidden>← 매물 목록으로</button>`;
+bar.innerHTML = `<button type="button" id="exit"${IN ? " hidden" : ""}>← 홈페이지로 나가기</button><button type="button" id="tolist" hidden>매물 목록</button><button type="button" id="tonew" hidden>+ 새 매물 등록</button>`;
 document.body.prepend(bar);
+const tabs = on => { $("#tolist").hidden = $("#tonew").hidden = !on; $("#tolist").classList.toggle("p", on === "list"); $("#tonew").classList.toggle("p", on === "new"); };
 const leave = () => !saving && (!dirty() || confirm("저장하지 않은 내용이 있습니다. 나갈까요?"));
+window.canLeave = leave;
+window.savedItems = () => changed ? items.map(x => ({ ...x, imgs: x.imgs.map(src) })) : null;
 $("#exit").onclick = () => { if (leave()) location.href = "./"; };
 $("#tolist").onclick = () => { if (leave()) { listView(); scrollTo(0, 0); } };
+$("#tonew").onclick = () => { if (!leave()) return; if (!online && items.length) return say("먼저 지금 있는 매물을 손님 화면에 올려 주세요."); formView(null); };
 
 async function gh(path, opt = {}, key = getKey()) {
   let r;
@@ -90,7 +95,7 @@ async function publish(next, note) {
     const t = await post("/git/trees", { base_tree: base, tree });
     const c = await post("/git/commits", { message: note, tree: t.sha, parents: [head] });
     await post(`/git/refs/heads/${BRANCH}`, { sha: c.sha, force: false }, "PATCH");
-    items = out; online = true; saved = true; return true;
+    items = out; online = true; saved = changed = true; return true;
   } catch (e) { say(e.message); return false; }
   finally { busy(""); saving = false; }
 }
@@ -144,13 +149,13 @@ function keyView(err) {
   };
 }
 function listView() {
-  const bad = items.filter(x => warn(x).length).length, done = saved; saved = false; dirty = () => false; $("#tolist").hidden = true;
+  const bad = items.filter(x => warn(x).length).length, done = saved; saved = false; dirty = () => false; tabs("list");
   app.innerHTML = `${done ? `<div id="saved" role="status">저장했습니다. 1~3분 뒤 손님 화면에 보입니다.</div>` : ""}<h1>매물 관리</h1><p class="m">${online ? `손님 화면에 매물 ${items.length}건이 올라가 있습니다. 저장하면 바로 손님 화면에 올라갑니다.` : `이 컴퓨터에만 있는 매물 ${items.length}건입니다. 아직 손님 화면에는 없습니다.`}</p>
     ${!online && items.length ? `<div class="c"><h2>처음 한 번, 손님 화면에 올리기</h2><p class="m">아래 매물을 살펴보시고, 손님에게 보이면 안 되는 내용은 <b>수정</b>에서 지우세요.${bad ? ` 확인이 필요한 매물이 <b>${bad}건</b> 있습니다.` : ""}</p><button class="p big" data-all>매물 ${items.length}건 손님 화면에 올리기</button></div>` : ""}
-    <div class="c"><button class="p big" data-new>+ 새 매물 등록</button><div style="height:14px"></div>
+    <div class="c">
     ${items.map(x => { const w = warn(x); return `<div class="r">${x.imgs[0] ? `<img src="${esc(src(x.imgs[0]))}" alt="">` : `<span class="n"></span>`}<div><b>${esc(x.title)}</b>${x.status === "done" ? ` <span class="done">[계약완료]</span>` : ""}<br><span class="m">${esc(price(x))} · 사진 ${x.imgs.length}장</span>${w.length ? `<br><span class="w">확인: ${w.join(", ")}처럼 보이는 글자가 있습니다</span>` : ""}${missing(x).length ? `<br><span class="miss">빠진 칸: ${missing(x).join(", ")}</span>` : ""}</div>
       <div class="a"><button data-ed="${x.id}">수정</button><button data-dn="${x.id}">${x.status === "done" ? "다시 진행" : "계약완료"}</button><button class="d" data-rm="${x.id}">삭제</button></div></div>`; }).join("") || `<p class="m">아직 매물이 없습니다.</p>`}</div>
-    <p class="m"><a href="./" target="_blank" rel="noopener">손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터 등록 지우기</button></p>`;
+    <p class="m"><a href="./" target="_blank" rel="noopener"${IN ? " hidden" : ""}>손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터 등록 지우기</button></p>`;
   if (done) scrollTo(0, 0);
 }
 function formView(id) {
@@ -165,18 +170,20 @@ function formView(id) {
     ${m("deposit", "보증금 (매매는 매매가)", "30000000")}${m("rent", "월세", "1500000")}${m("premium", "권리금 (없으면 비움)", "50000000")}
     <label>면적 종류<select name="areaKind">${opt(KINDS, x.areaKind || KINDS[0])}</select><small>토지는 '대지면적'을 고르세요</small></label>
     <label data-cell="size">면적 (㎡)<input name="size" type="number" step="0.01" min="0" value="${x.areaUnit === "m2" ? esc(x.size) : ""}" placeholder="138.01"><small>${x.size && x.areaUnit !== "m2" ? `예전 값은 ${esc(x.size)}평입니다. 건축물대장의 ㎡ 값을 넣어 주세요.` : "건축물대장에 적힌 ㎡ 값 그대로"}</small></label>
+    ${t("floor", "해당 층", "1층")}${t("total", "총 층수", "5층")}${t("maint", "관리비")}${t("parking", "주차")}
+    <details class="f more"><summary>더 적기 <span>건축물 용도 · 사용승인일 · 화장실 수 · 방향 등</span> <b id="left"></b></summary><div class="g">
     <label data-only="land">대지면적 (㎡, 따로 적을 때)<input name="landSize" type="number" step="0.01" min="0" value="${esc(x.landSize)}" placeholder="384.5"></label>${t("areaNote", "면적 덧붙임 (없으면 비움)", "지하 153.26㎡")}
     <label class="f"><input type="checkbox" name="areaApprox"${x.areaApprox ? " checked" : ""}>정확한 ㎡를 아직 모름 (손님 화면에 '약'을 붙임)</label>
     ${t("use", "건축물 용도", "제1종 근린생활시설")}${t("moveIn", "입주가능일", "협의")}${t("direction", "방향 (주된 출입구 기준)", "남향")}${t("approved", "사용승인일", "2015년 6월 29일")}${t("toilets", "화장실 수", "1개")}
-    ${t("floor", "해당 층", "1층")}${t("total", "총 층수", "5층")}${t("maint", "관리비")}${t("parking", "주차")}
+    </div></details>
     <label class="f">물건 상세<textarea name="detail" rows="9">${esc(x.detail)}</textarea></label>
     <div class="f"><label>사진 (여러 장 한 번에 고를 수 있습니다)<input name="file" type="file" accept="image/*" multiple></label><div class="ph" id="ph"></div></div>
     <label class="f"><input type="checkbox" name="isNew"${x.isNew ? " checked" : ""}>새 매물(NEW) 표시</label></div>
-    <div style="display:flex;gap:10px;margin-top:18px"><button class="p" style="flex:1;padding:16px;font-size:20px">${online ? "저장하고 손님 화면에 올리기" : "저장"}</button><button type="button" data-back>취소</button></div></form>`;
+    <div class="save"><button class="p">저장</button><button type="button" data-back>취소</button></div></form>`;
   photos(); scrollTo(0, 0);
   const f = $("#f");
   const now = () => JSON.stringify([...new FormData(f)].filter(([k]) => k !== "file")), text0 = now(), imgs0 = [...draft];
-  dirty = () => now() !== text0 || draft.length !== imgs0.length || draft.some((s, i) => s !== imgs0[i]); $("#tolist").hidden = false;
+  dirty = () => now() !== text0 || draft.length !== imgs0.length || draft.some((s, i) => s !== imgs0[i]); tabs(id ? "edit" : "new");
   /* 빈 칸은 빨갛게, 토지를 고르면 필요 없는 칸은 감춘다 */
   const cells = () => {
     const land = f.areaKind.value === "대지면적";
@@ -185,6 +192,7 @@ function formView(id) {
       l.classList.toggle("empty", CELLS.some(c => c[0] === k) && !(land && LAND_OK.includes(k)) && (!i.value.trim() || (k === "maint" && i.value.trim() === "0") || (k === "size" && !(+i.value > 0))));
     });
     f.querySelector("[data-only]").hidden = land;
+    const n = f.querySelectorAll(".more .empty:not([hidden])").length; $("#left").textContent = n ? `안 적은 칸 ${n}개` : "";
   };
   f.addEventListener("input", cells); f.addEventListener("change", cells); cells();
   f.querySelectorAll("[data-m]").forEach(i => i.oninput = () => { const v = digits(i.value); i.value = v ? v.toLocaleString("ko-KR") : ""; f.querySelector(`[data-a="${i.name}"]`).textContent = v ? won(v) : ""; });
