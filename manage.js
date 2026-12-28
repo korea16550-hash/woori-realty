@@ -25,7 +25,15 @@ const busy = t => { $("#busy").hidden = !t; $("#busy").textContent = t || ""; };
 const say = t => { $("#msg").textContent = t; $("#msg").hidden = false; clearTimeout(say.h); say.h = setTimeout(() => $("#msg").hidden = true, 6000); };
 const getKey = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
 
-let items = [], online = false, edit = null, draft = [], saving = false;
+let items = [], online = false, edit = null, draft = [], saving = false, saved = false, dirty = () => false;
+
+/* 맨 위에 늘 붙어 있는 나가기 단추. 고치던 것이 있을 때만 한 번 묻는다 */
+const bar = document.createElement("nav"); bar.id = "bar";
+bar.innerHTML = `<button type="button" id="exit">← 홈페이지로 나가기</button><button type="button" id="tolist" hidden>← 매물 목록으로</button>`;
+document.body.prepend(bar);
+const leave = () => !saving && (!dirty() || confirm("저장하지 않은 내용이 있습니다. 나갈까요?"));
+$("#exit").onclick = () => { if (leave()) location.href = "./"; };
+$("#tolist").onclick = () => { if (leave()) { listView(); scrollTo(0, 0); } };
 
 async function gh(path, opt = {}, key = getKey()) {
   let r;
@@ -82,7 +90,7 @@ async function publish(next, note) {
     const t = await post("/git/trees", { base_tree: base, tree });
     const c = await post("/git/commits", { message: note, tree: t.sha, parents: [head] });
     await post(`/git/refs/heads/${BRANCH}`, { sha: c.sha, force: false }, "PATCH");
-    items = out; online = true; say("올렸습니다. 1~3분 뒤 손님 화면에 보입니다."); return true;
+    items = out; online = true; saved = true; return true;
   } catch (e) { say(e.message); return false; }
   finally { busy(""); saving = false; }
 }
@@ -114,7 +122,7 @@ function setView(err) {
   };
 }
 function lockView(err) {
-  app.innerHTML = `<h1>매물 관리</h1><form class="c" id="lf"><label>비밀번호<input name="a" type="password" autocomplete="off" required></label><p class="w" role="alert">${esc(err || "")}</p><button class="p big">들어가기</button></form>`;
+  app.innerHTML = `<h1>매물 관리</h1><form class="c" id="lf"><h2>관리자 비밀번호를 넣으면 매물 목록이 나옵니다</h2><label>비밀번호<input name="a" type="password" autocomplete="off" required></label><p class="w" role="alert">${esc(err || "")}</p><button class="p big">들어가기</button></form>`;
   const f = $("#lf"); f.a.focus();
   f.onsubmit = async e => {
     e.preventDefault(); const l = getLock(); if (!l) return gate(); busy("확인하는 중입니다…"); let ok = false;
@@ -136,13 +144,14 @@ function keyView(err) {
   };
 }
 function listView() {
-  const bad = items.filter(x => warn(x).length).length;
-  app.innerHTML = `<h1>매물 관리</h1><p class="m">${online ? `손님 화면에 매물 ${items.length}건이 올라가 있습니다. 저장하면 바로 손님 화면에 올라갑니다.` : `이 컴퓨터에만 있는 매물 ${items.length}건입니다. 아직 손님 화면에는 없습니다.`}</p>
+  const bad = items.filter(x => warn(x).length).length, done = saved; saved = false; dirty = () => false; $("#tolist").hidden = true;
+  app.innerHTML = `${done ? `<div id="saved" role="status">저장했습니다. 1~3분 뒤 손님 화면에 보입니다.</div>` : ""}<h1>매물 관리</h1><p class="m">${online ? `손님 화면에 매물 ${items.length}건이 올라가 있습니다. 저장하면 바로 손님 화면에 올라갑니다.` : `이 컴퓨터에만 있는 매물 ${items.length}건입니다. 아직 손님 화면에는 없습니다.`}</p>
     ${!online && items.length ? `<div class="c"><h2>처음 한 번, 손님 화면에 올리기</h2><p class="m">아래 매물을 살펴보시고, 손님에게 보이면 안 되는 내용은 <b>수정</b>에서 지우세요.${bad ? ` 확인이 필요한 매물이 <b>${bad}건</b> 있습니다.` : ""}</p><button class="p big" data-all>매물 ${items.length}건 손님 화면에 올리기</button></div>` : ""}
     <div class="c"><button class="p big" data-new>+ 새 매물 등록</button><div style="height:14px"></div>
     ${items.map(x => { const w = warn(x); return `<div class="r">${x.imgs[0] ? `<img src="${esc(src(x.imgs[0]))}" alt="">` : `<span class="n"></span>`}<div><b>${esc(x.title)}</b>${x.status === "done" ? ` <span class="done">[계약완료]</span>` : ""}<br><span class="m">${esc(price(x))} · 사진 ${x.imgs.length}장</span>${w.length ? `<br><span class="w">확인: ${w.join(", ")}처럼 보이는 글자가 있습니다</span>` : ""}${missing(x).length ? `<br><span class="miss">빠진 칸: ${missing(x).join(", ")}</span>` : ""}</div>
       <div class="a"><button data-ed="${x.id}">수정</button><button data-dn="${x.id}">${x.status === "done" ? "다시 진행" : "계약완료"}</button><button class="d" data-rm="${x.id}">삭제</button></div></div>`; }).join("") || `<p class="m">아직 매물이 없습니다.</p>`}</div>
     <p class="m"><a href="./" target="_blank" rel="noopener">손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터 등록 지우기</button></p>`;
+  if (done) scrollTo(0, 0);
 }
 function formView(id) {
   edit = id; const x = id ? items.find(i => i.id === id) : { region: REGIONS[0], type: TYPES[4], deal: "임대", moveIn: "협의", imgs: [] }; draft = [...x.imgs];
@@ -166,6 +175,8 @@ function formView(id) {
     <div style="display:flex;gap:10px;margin-top:18px"><button class="p" style="flex:1;padding:16px;font-size:20px">${online ? "저장하고 손님 화면에 올리기" : "저장"}</button><button type="button" data-back>취소</button></div></form>`;
   photos(); scrollTo(0, 0);
   const f = $("#f");
+  const now = () => JSON.stringify([...new FormData(f)].filter(([k]) => k !== "file")), text0 = now(), imgs0 = [...draft];
+  dirty = () => now() !== text0 || draft.length !== imgs0.length || draft.some((s, i) => s !== imgs0[i]); $("#tolist").hidden = false;
   /* 빈 칸은 빨갛게, 토지를 고르면 필요 없는 칸은 감춘다 */
   const cells = () => {
     const land = f.areaKind.value === "대지면적";
@@ -199,7 +210,7 @@ function shrink(file) {
     r.onload = () => { const im = new Image(); im.onerror = () => res(null); im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .8)); }; im.src = r.result; }; r.readAsDataURL(file); });
 }
 app.addEventListener("click", async e => {
-  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if ($("#saved")) $("#saved").remove();
   if ("reg" in d) return keyView();
   if ("new" in d) { if (!online && items.length) return say("먼저 지금 있는 매물을 손님 화면에 올려 주세요."); return formView(null); }
   if (d.ed) return formView(+d.ed); if ("back" in d) return listView();

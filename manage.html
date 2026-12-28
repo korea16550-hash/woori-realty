@@ -14,5 +14,7 @@ button{font:inherit;font-weight:700;border:1px solid #b9b0a0;background:#fff;bor
 .ph{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.ph figure{margin:0;width:140px}.ph img{width:140px;height:105px;object-fit:cover;border-radius:8px}.ph button{padding:4px 8px;font-size:14px}
 #busy{position:fixed;inset:0;background:#000a;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px;font-weight:700;padding:20px}#busy[hidden]{display:none}
 #msg{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1d1b18;color:#fff;padding:14px 22px;border-radius:10px;max-width:92%}#msg[hidden]{display:none}
-@media(max-width:640px){.g{grid-template-columns:1fr}.r{flex-wrap:wrap}.r .a{max-width:none;width:100%;justify-content:flex-start}}
-</style></head><body><main id="app"></main><div id="busy" hidden role="alert"></div><div id="msg" hidden role="status"></div><script src="manage.js?v=3"></script></body></html>
+#bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px;background:#f5f3ee;border-bottom:1px solid #ddd7ca}#bar button{padding:14px 20px;font-size:19px;white-space:nowrap}#bar [hidden]{display:none}#busy,#msg{z-index:10}
+#saved{background:#1e7a3c;color:#fff;border-radius:12px;padding:20px;margin:0 0 18px;font-size:23px;font-weight:700;line-height:1.5;word-break:keep-all}
+@media(max-width:640px){#bar{padding:8px 10px}#bar button{flex:1 1 auto;padding:12px 8px;font-size:17px}.g{grid-template-columns:1fr}.r{flex-wrap:wrap}.r .a{max-width:none;width:100%;justify-content:flex-start}}
+</style></head><body><main id="app"></main><div id="busy" hidden role="alert"></div><div id="msg" hidden role="status"></div><script src="manage.js?v=4"></script></body></html>
