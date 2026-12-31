@@ -148,15 +148,32 @@ function keyView(err) {
     catch (x) { busy(""); keyView(x.status === 401 ? "열쇠가 맞지 않거나 기한이 지났습니다." : x.status === 403 || x.status === 404 ? "이 열쇠로는 홈페이지에 올릴 수 없습니다." : x.message); }
   };
 }
+/* 방문자 수: stats 가지의 stats.json을 읽어 보여 주기만 한다. 못 읽으면 아무것도 안 보인다 */
+let visits = null, visitsAt = 0;
+async function showVisits() {
+  const draw = () => {
+    const box = $("#visits"), v = visits; if (!box || !v) return;
+    const n = x => (Number(x) || 0).toLocaleString("ko-KR"), md = v.date.slice(5).split("-").map(Number);
+    const isToday = v.date === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    box.innerHTML = `<b>방문자</b> ${isToday ? "오늘" : `${md[0]}월 ${md[1]}일`} <b>${n(v.today)}명</b> · ${isToday ? "어제" : "그 전날"} <b>${n(v.yesterday)}명</b> · 최근 7일 <b>${n(v.week)}명</b>${v.phone ? ` · 전화 누름 <b>${n(v.phone)}번</b>` : ""}`
+      + ((v.top || []).length ? `<br><span class="m">많이 본 매물: ${v.top.map(t => `${esc(t.title)} (${n(t.count)})`).join(", ")}</span>` : "") + `<br><span class="done">${esc(v.time)} 기준 · 한 시간쯤마다 바뀝니다</span>`;
+    box.hidden = false;
+  };
+  draw();
+  if (Date.now() - visitsAt < 3e5) return; visitsAt = Date.now();
+  try { visits = await (await gh("/contents/stats.json?ref=stats", { headers: { Accept: "application/vnd.github.raw+json" } })).json(); draw(); } catch { }
+}
 function listView() {
   const bad = items.filter(x => warn(x).length).length, done = saved; saved = false; dirty = () => false; tabs("list");
   app.innerHTML = `${done ? `<div id="saved" role="status">저장했습니다. 1~3분 뒤 손님 화면에 보입니다.</div>` : ""}<h1>매물 관리</h1><p class="m">${online ? `손님 화면에 매물 ${items.length}건이 올라가 있습니다. 저장하면 바로 손님 화면에 올라갑니다.` : `이 컴퓨터에만 있는 매물 ${items.length}건입니다. 아직 손님 화면에는 없습니다.`}</p>
+    <div class="c" id="visits" hidden></div>
     ${!online && items.length ? `<div class="c"><h2>처음 한 번, 손님 화면에 올리기</h2><p class="m">아래 매물을 살펴보시고, 손님에게 보이면 안 되는 내용은 <b>수정</b>에서 지우세요.${bad ? ` 확인이 필요한 매물이 <b>${bad}건</b> 있습니다.` : ""}</p><button class="p big" data-all>매물 ${items.length}건 손님 화면에 올리기</button></div>` : ""}
     <div class="c">
     ${items.map(x => { const w = warn(x); return `<div class="r">${x.imgs[0] ? `<img src="${esc(src(x.imgs[0]))}" alt="">` : `<span class="n"></span>`}<div><b>${esc(x.title)}</b>${x.status === "done" ? ` <span class="done">[계약완료]</span>` : ""}<br><span class="m">${esc(price(x))} · 사진 ${x.imgs.length}장</span>${w.length ? `<br><span class="w">확인: ${w.join(", ")}처럼 보이는 글자가 있습니다</span>` : ""}${missing(x).length ? `<br><span class="miss">빠진 칸: ${missing(x).join(", ")}</span>` : ""}</div>
       <div class="a"><button data-ed="${x.id}">수정</button><button data-dn="${x.id}">${x.status === "done" ? "다시 진행" : "계약완료"}</button><button class="d" data-rm="${x.id}">삭제</button></div></div>`; }).join("") || `<p class="m">아직 매물이 없습니다.</p>`}</div>
     <p class="m"><a href="./" target="_blank" rel="noopener"${IN ? " hidden" : ""}>손님 화면 보기</a> · <button data-out style="font-size:15px;padding:6px 10px">이 컴퓨터 등록 지우기</button></p>`;
   if (done) scrollTo(0, 0);
+  showVisits();
 }
 function formView(id) {
   edit = id; const x = id ? items.find(i => i.id === id) : { region: REGIONS[0], type: TYPES[4], deal: "임대", moveIn: "협의", imgs: [] }; draft = [...x.imgs];

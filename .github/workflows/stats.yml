@@ -1,0 +1,27 @@
+name: 방문자 수 정리
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: stats
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/stats.py
+        env:
+          GOAT_CODE: woori-realty
+          GOAT_TOKEN: ${{ secrets.GOATCOUNTER_TOKEN }}
+      # stats 가지에는 stats.json 하나만, 커밋도 하나만 둔다. main은 건드리지 않는다
+      - run: |
+          git config user.name "visit-stats"
+          git config user.email "visit-stats@users.noreply.github.com"
+          git checkout -q --orphan stats-new
+          git rm -rq --cached .
+          git add -f stats.json
+          git commit -qm "방문자 수"
+          git push -q --force origin HEAD:refs/heads/stats
